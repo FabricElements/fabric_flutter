@@ -443,4 +443,49 @@ void main() {
       },
     );
   });
+
+  group('InputData bool hint wrapping', () {
+    testWidgets('should default the switch title to two lines', (tester) async {
+      // Arrange & Act
+      await tester.pumpWidget(
+        _wrap(
+          const InputData(
+            value: false,
+            type: InputDataType.bool,
+            hintText: 'A longer compliance explanation for the toggle.',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      final title = tester.widget<Text>(
+        find.text('A longer compliance explanation for the toggle.'),
+      );
+      expect(title.maxLines, 2);
+    });
+
+    testWidgets('should honor a custom hintMaxLines for the switch title', (
+      tester,
+    ) async {
+      // Arrange & Act
+      await tester.pumpWidget(
+        _wrap(
+          const InputData(
+            value: false,
+            type: InputDataType.bool,
+            hintText: 'A longer compliance explanation for the toggle.',
+            hintMaxLines: 6,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      final title = tester.widget<Text>(
+        find.text('A longer compliance explanation for the toggle.'),
+      );
+      expect(title.maxLines, 6);
+    });
+  });
 }

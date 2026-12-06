@@ -238,6 +238,7 @@ class InputData extends StatefulWidget {
     this.onComplete,
     this.disabled = false,
     this.hintText,
+    this.hintMaxLines = 2,
     this.isDense = false,
     this.maxLength,
     this.padding,
@@ -291,6 +292,11 @@ class InputData extends StatefulWidget {
 
   /// Overrides the placeholder shown when the field has no visible value.
   final String? hintText;
+
+  /// Caps how many lines the boolean switch title wraps to before it truncates
+  /// with an ellipsis. Defaults to `2` to preserve the historical rendering, but
+  /// can be raised when [hintText] carries a longer explanatory sentence.
+  final int hintMaxLines;
 
   /// Limits how many characters the text-based editor will accept.
   final int? maxLength;
@@ -1919,7 +1925,7 @@ getValue -------------------------------------
                     widget.hintText!,
                     style: textTheme.bodyLarge,
                     overflow: TextOverflow.ellipsis,
-                    maxLines: 2,
+                    maxLines: widget.hintMaxLines,
                   )
                 : null,
             value: value ?? false,
