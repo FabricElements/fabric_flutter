@@ -47,6 +47,13 @@
   web-safe encoding. The parameter is generic plumbing — callers decide which
   category (if any) fits their surface.
 
+* **Configurable wrapping for boolean `InputData` hints.** `InputData` accepts a
+  `hintMaxLines` (default `2`) that caps how many lines a `InputDataType.bool`
+  switch title wraps to before truncating with an ellipsis, so longer
+  explanatory hint text is no longer silently clipped. The default preserves
+  the previous rendering, and the parameter is ignored by every other input
+  type.
+
 ### Fixed
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
