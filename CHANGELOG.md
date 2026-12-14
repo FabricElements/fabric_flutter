@@ -84,6 +84,11 @@
   library until consumers and the wider ecosystem migrate together. The analyzer reports this as
   `info` severity, not an error, so the release is not blocked.
 * No public API changes. Callers are unaffected.
+* **The CI `Analyze` gate no longer treats info-level analyzer findings as fatal.**
+  `.github/workflows/ci.yml` runs `flutter analyze --no-fatal-infos`, which keeps errors and
+  warnings fatal while letting the info-level `deprecated_member_use` notices described above be
+  reported without failing the build. Every finding is still printed in full — only the exit code
+  changed, and `analysis_options.yaml` is untouched.
 
 ### Fixed
 

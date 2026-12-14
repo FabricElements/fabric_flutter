@@ -305,7 +305,7 @@ Run in a fresh checkout, in order:
 ```bash
 flutter pub get                                           # bootstrap (always first)
 dart run build_runner build --delete-conflicting-outputs  # only if serialized models changed
-flutter analyze                                           # lint — must report no issues
+flutter analyze                                           # lint — errors and warnings must be zero; infos are reported but non-fatal in CI
 dart format .                                             # formatting (trailing commas drive wrapping)
 flutter test                                              # full suite
 flutter test test/path/to/file_test.dart                  # single file
@@ -313,7 +313,7 @@ flutter test --update-goldens                             # only when a golden's
 ```
 
 - `package.json` shortcut: `npm run serialize` → `build_runner build --delete-conflicting-outputs` (prefer `dart run build_runner …`).
-- **CI:** `.github/workflows/ci.yml` runs on push and PRs to `main`. It sets up Flutter stable (pinned `3.50.3`), then `flutter pub get` → `build_runner build` → `flutter analyze` → `flutter test`. **Analyze and tests must pass.**
+- **CI:** `.github/workflows/ci.yml` runs on push and PRs to `main`. It sets up Flutter stable (pinned `3.50.3`), then `flutter pub get` → `build_runner build` → `flutter analyze --no-fatal-infos` → `flutter test`. **Analyze and tests must pass.** The analyze step treats errors and warnings as fatal but lets info-level findings through — Flutter 3.50 emits one `deprecated_member_use` info per file importing `package:flutter/material.dart`, and those are still listed in the log.
 - **Pre-commit hooks:** install with `scripts/install-hooks.sh` (see `scripts/README.md`) to auto-format, run `flutter analyze`, and block `print()` before commit.
 - Always run `flutter analyze` and `flutter test` after any `lib/` change and confirm both are green before finishing.
 

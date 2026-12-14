@@ -174,7 +174,7 @@ Because `fabric_flutter` is a package rather than an app, "compilation" here mea
 
 4. **Analyze and format**
    ```bash
-   flutter analyze    # must report no issues
+   flutter analyze    # errors and warnings must be zero (infos are listed, not fatal)
    dart format .      # trailing commas drive stable wrapping
    ```
 
@@ -806,7 +806,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for full details. In summary:
 3. Add or update tests for every bug fix or feature (mandatory).
 4. Validate locally — all of these must pass before submitting:
    ```bash
-   flutter analyze     # clean
+   flutter analyze     # errors and warnings must be zero
    dart format .       # no diffs
    flutter test        # all green
    dart run build_runner build --delete-conflicting-outputs   # if models changed

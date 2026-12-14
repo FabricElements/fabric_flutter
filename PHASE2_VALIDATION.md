@@ -106,7 +106,7 @@ The following generated files use null-aware element syntax (`?`):
 
 - [ ] `dart run build_runner build --delete-conflicting-outputs` completes successfully
 - [ ] `dart format .` completes without parsing errors
-- [ ] `flutter analyze` reports no issues
+- [ ] `flutter analyze` reports zero errors and zero warnings
 - [ ] `flutter test` all tests pass
 - [ ] Review git diff to ensure no breaking changes
 - [ ] Update CHANGELOG.md if needed
