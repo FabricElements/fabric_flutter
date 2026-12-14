@@ -9,7 +9,7 @@ import 'package:fabric_flutter/helper/app_global.dart';
 import 'package:fabric_flutter/serialized/agent_element_snapshot.dart';
 import 'package:fabric_flutter/serialized/agent_request.dart';
 import 'package:fabric_flutter/serialized/agent_route_info.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Denies every request with a fixed message.

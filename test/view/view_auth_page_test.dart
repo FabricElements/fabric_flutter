@@ -12,7 +12,7 @@ import 'package:fabric_flutter/state/state_view_auth.dart';
 import 'package:fabric_flutter/serialized/user_status.dart';
 import 'package:fabric_flutter/view/view_auth_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';

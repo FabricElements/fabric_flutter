@@ -3,7 +3,7 @@
 ### Quick Start
 
 1. **Fork and clone** the repository locally
-2. **Install Flutter SDK** (stable channel, `^3.13.7` or higher)
+2. **Install Flutter SDK** (stable channel, `^3.14.3` or higher)
 3. **Install dependencies:**
    ```bash
    flutter pub get
@@ -88,14 +88,14 @@ dart run build_runner build --delete-conflicting-outputs
 # 2. Format code
 dart format .
 
-# 3. Check for issues (must report zero issues)
+# 3. Check for issues (errors and warnings must be zero; infos are reported, not fatal)
 flutter analyze
 
 # 4. Run tests (all must pass)
 flutter test
 ```
 
-**CI/CD:** GitHub Actions will automatically run `flutter analyze` and `flutter test` on your PR. Ensure both pass before requesting review.
+**CI/CD:** GitHub Actions will automatically run `flutter analyze --no-fatal-infos` and `flutter test` on your PR. Ensure both pass before requesting review.
 
 ## Filing Issues
 

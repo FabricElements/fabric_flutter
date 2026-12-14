@@ -1,5 +1,5 @@
 import 'package:fabric_flutter/component/section_title.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Collects every [TextSpan] in [root] into a flat list for inspection.

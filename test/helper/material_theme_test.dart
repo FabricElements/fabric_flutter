@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fabric_flutter/helper/m3_tokens.dart';
 import 'package:fabric_flutter/helper/material_theme.dart';

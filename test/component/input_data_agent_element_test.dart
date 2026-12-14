@@ -2,7 +2,7 @@ import 'package:fabric_flutter/component/input_data.dart';
 import 'package:fabric_flutter/helper/agent/agent_element_index.dart';
 import 'package:fabric_flutter/helper/options.dart';
 import 'package:fabric_flutter/serialized/agent_element_snapshot.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps [child] inside a minimal [MaterialApp] with no Firebase bootstrap.

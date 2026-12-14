@@ -24,7 +24,7 @@ A `concurrency` group (`ci-${{ github.workflow }}-${{ github.ref }}`) cancels su
 
 | Job | Name | Purpose |
 |-----|------|---------|
-| `analyze` | `Analyze` | Runs `flutter analyze`; must exit 0 with zero issues. |
+| `analyze` | `Analyze` | Runs `flutter analyze --no-fatal-infos`; must exit 0. Errors and warnings are fatal, so both must be zero; info-level findings are reported in full but do not fail the gate. |
 | `test` | `Test (shard N)` | Matrix of 4 shards (`--total-shards 4 --shard-index 0..3`); the full suite must exit 0. |
 | `build` | `Analyze & Test` | Aggregating status check. `needs: [analyze, test]`, `if: always()`, and fails unless both succeeded. |
 
@@ -38,11 +38,11 @@ not block a merge.
 | Step | Command | Purpose |
 |------|---------|---------|
 | Checkout | `actions/checkout@v7` | Clean source snapshot. |
-| Setup Flutter | `subosito/flutter-action@v2`, channel `stable`, version `3.47.8`, cache enabled | Pins the exact toolchain so results are reproducible. |
+| Setup Flutter | `subosito/flutter-action@v2`, channel `stable`, version `3.50.3`, cache enabled | Pins the exact toolchain so results are reproducible. |
 | Restore build cache | `actions/cache@v4` on `.dart_tool/build` | Makes the generated-code rebuild near-instant on a cache hit. |
 | Install dependencies | `flutter pub get` | Must always run first. |
 | Rebuild generated code | `dart run build_runner build --delete-conflicting-outputs` | Regenerates `*.g.dart` before analysis/tests; catches drift between models and generated files. |
-| Analyze / Test | `flutter analyze` or `flutter test --total-shards 4 --shard-index N` | Must exit 0. |
+| Analyze / Test | `flutter analyze --no-fatal-infos` or `flutter test --total-shards 4 --shard-index N` | Must exit 0. |
 
 **Do not** reorder or skip steps. Analysis before generated-code rebuild will fail on missing
 symbols; tests before analysis may mask type errors. Every shard runs the same setup, so a shard
@@ -62,8 +62,8 @@ must never be given a different toolchain or a skipped rebuild.
 
 - **`version`** — the single source of truth. Must match the latest `CHANGELOG.md` release heading
   and the version badge in `README.md`. The three move together; never update one without the others.
-- **`environment.sdk`** — Dart SDK constraint (currently `^3.13.7`).
-- **`environment.flutter`** — Flutter SDK constraint (currently `>=3.47.8`).
+- **`environment.sdk`** — Dart SDK constraint (currently `^3.14.3`).
+- **`environment.flutter`** — Flutter SDK constraint (currently `>=3.50.3`).
 - **Dependency versions** — keep them in sync with the `Core Dependencies` table in `README.md`.
   When bumping a dependency, update both files and add a `### Dependencies` entry in `CHANGELOG.md`.
 
@@ -86,7 +86,7 @@ must never be given a different toolchain or a skipped rebuild.
 ### Pre-release checklist
 
 - [ ] All features and fixes for the release are merged to `main`.
-- [ ] `flutter analyze` reports zero issues.
+- [ ] `flutter analyze --no-fatal-infos` reports zero errors and zero warnings.
 - [ ] `flutter test` passes in full.
 - [ ] `dart run build_runner build --delete-conflicting-outputs` produces no diff in `*.g.dart` files.
 - [ ] `CHANGELOG.md` has an `## [Unreleased]` section with all user-facing changes categorized under

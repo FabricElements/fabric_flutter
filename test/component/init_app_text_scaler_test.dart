@@ -3,7 +3,7 @@ import 'package:fabric_flutter/state/state_analytics.dart';
 import 'package:fabric_flutter/state/state_global.dart';
 import 'package:fabric_flutter/state/state_notifications.dart';
 import 'package:fabric_flutter/state/state_user.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 

@@ -1,5 +1,5 @@
 import 'package:fabric_flutter/helper/agent/agent_navigator_observer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Builds a route that renders [label] with the settings the observer reads.

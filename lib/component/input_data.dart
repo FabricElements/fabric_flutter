@@ -1,6 +1,6 @@
 import 'package:fabric_flutter/component/user_avatar.dart';
 import 'package:fabric_flutter/component/voice_dictation_button.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:omni_datetime_picker/omni_datetime_picker.dart';

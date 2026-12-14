@@ -1,6 +1,6 @@
 import 'package:fabric_flutter/component/user_avatar.dart';
 import 'package:fabric_flutter/serialized/user_data.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps a [UserAvatar] with [presence] under a seeded [brightness] theme.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:fabric_flutter/helper/density_spacing.dart';
 import 'package:fabric_flutter/helper/material_theme.dart';
 import 'package:fabric_flutter/helper/window_size.dart';

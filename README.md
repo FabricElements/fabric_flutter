@@ -20,7 +20,7 @@ The package provides production-ready, Firebase-powered building blocks:
 
 **Operational flow:** A consumer app wraps its widget tree with the `InitApp` component (`lib/component/init_app.dart`), which bootstraps the provider tree (`StateGlobal`, `StateUser`, `StateAnalytics`, `StateNotifications`, `StateUsers`, `StateViewAuth`). `StateUser` listens to `FirebaseAuth.authStateChanges()`, resolves the ID token and custom claims, and loads the user document from Firestore; UI widgets then react via `context.watch`/`Provider.of`. Routing is handled by Flutter's built-in named routes assembled by `RouteHelper` into public, authenticated, and admin route tables.
 
-**Requirements:** Dart SDK `^3.13.7` and Flutter `>=3.47.8` (stable channel).
+**Requirements:** Dart SDK `^3.14.3` and Flutter `>=3.50.3` (stable channel).
 
 ---
 
@@ -32,7 +32,7 @@ Sourced directly from [`pubspec.yaml`](pubspec.yaml).
 
 | Category | Packages |
 |----------|----------|
-| **SDK** | Dart `^3.13.7`, Flutter (stable channel, `>=3.47.8`) |
+| **SDK** | Dart `^3.14.3`, Flutter (stable channel, `>=3.50.3`) |
 | **State management** | `provider` ^6.1.5+1 (`ChangeNotifier` — no Riverpod/Bloc/GetX) |
 | **Firebase / backend** | `firebase_core` ^5.1.0, `firebase_auth` ^7.0.1, `cloud_firestore` ^7.1.0, `cloud_functions` ^7.0.1, `firebase_storage` ^14.0.1, `firebase_analytics` ^13.0.1, `firebase_messaging` ^17.0.1, `firebase_database` ^13.0.1 |
 | **Authentication** | `firebase_auth`, `google_sign_in` ^7.2.0, `google_sign_in_web` ^1.1.3 |
@@ -43,6 +43,7 @@ Sourced directly from [`pubspec.yaml`](pubspec.yaml).
 | **Drag & drop** | `file_drop` ^1.0.1 (native drop events for `DropRegion`; the web build uses the browser drag-and-drop API instead) |
 | **Maps & web views** | `google_maps_flutter` ^2.19.0, `webview_flutter` ^4.14.1, `webview_flutter_android` ^4.14.1, `webview_flutter_wkwebview` ^3.27.2, `web` ^1.1.2, `pointer_interceptor` ^0.10.1+3 |
 | **Localization & i18n** | `flutter_localizations`, `devicelocale` ^0.9.1, `intl` ^0.20.3, `dlibphonenumber` ^1.1.74 |
+| **Design system** | `material_ui` ^1.14.0, `cupertino_ui` ^1.1.8 (Flutter 3.50+ deprecates `package:flutter/material.dart` in favour of `material_ui`) |
 | **UI & content** | `google_fonts` ^9.0.0, `cupertino_icons` ^2.0.0, `omni_datetime_picker` ^2.3.3, `scrollable_positioned_list` ^0.3.8, `gap` ^3.0.1, `json_explorer` ^0.1.2 |
 | **Utilities** | `package_info_plus` ^10.2.2, `url_launcher` ^6.3.3, `collection` ^1.19.1, `ansicolor` ^2.0.3 |
 | **Dev only** | `widgetbook` ^3.25.0 (catalog in `widgetbook/`, not exported from `lib/`) |
@@ -150,7 +151,7 @@ Because `fabric_flutter` is a package rather than an app, "compilation" here mea
 ### Prerequisites
 
 - **Flutter SDK** — stable channel. Confirm with `flutter --version`; switch with `flutter channel stable && flutter upgrade` if needed.
-- **Dart SDK** — `^3.13.7` (bundled with Flutter 3.47.8).
+- **Dart SDK** — `^3.14.3` (bundled with Flutter 3.50.3).
 - **Firebase project** — required only by host apps that exercise the Firebase-backed widgets/state; configure Firebase for your target platforms.
 
 ### Setup Steps
@@ -174,7 +175,7 @@ Because `fabric_flutter` is a package rather than an app, "compilation" here mea
 
 4. **Analyze and format**
    ```bash
-   flutter analyze    # must report no issues
+   flutter analyze    # errors and warnings must be zero (infos are listed, not fatal)
    dart format .      # trailing commas drive stable wrapping
    ```
 
@@ -806,7 +807,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for full details. In summary:
 3. Add or update tests for every bug fix or feature (mandatory).
 4. Validate locally — all of these must pass before submitting:
    ```bash
-   flutter analyze     # clean
+   flutter analyze     # errors and warnings must be zero
    dart format .       # no diffs
    flutter test        # all green
    dart run build_runner build --delete-conflicting-outputs   # if models changed

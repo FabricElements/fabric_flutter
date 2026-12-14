@@ -1,7 +1,7 @@
 import 'package:fabric_flutter/component/filter_menu.dart';
 import 'package:fabric_flutter/component/input_data.dart';
 import 'package:fabric_flutter/serialized/filter_data.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));

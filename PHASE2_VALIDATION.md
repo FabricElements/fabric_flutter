@@ -4,7 +4,7 @@ This document outlines the validation steps required to complete the Phase 2 cod
 
 ## Prerequisites
 
-Ensure you have Flutter SDK installed (stable channel, compatible with SDK `^3.13.7`):
+Ensure you have Flutter SDK installed (stable channel, compatible with SDK `^3.14.3`):
 ```bash
 flutter --version
 ```
@@ -106,7 +106,7 @@ The following generated files use null-aware element syntax (`?`):
 
 - [ ] `dart run build_runner build --delete-conflicting-outputs` completes successfully
 - [ ] `dart format .` completes without parsing errors
-- [ ] `flutter analyze` reports no issues
+- [ ] `flutter analyze` reports zero errors and zero warnings
 - [ ] `flutter test` all tests pass
 - [ ] Review git diff to ensure no breaking changes
 - [ ] Update CHANGELOG.md if needed

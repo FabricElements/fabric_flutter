@@ -1,5 +1,5 @@
 import 'package:fabric_flutter/component/adaptive_navigation_scaffold.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps a scaffold with semantics hooks in a window of [width] dp.

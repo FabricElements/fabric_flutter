@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fabric_flutter/variables.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../placeholder/default_locales.dart';
 import 'log_color.dart';

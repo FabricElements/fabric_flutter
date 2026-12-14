@@ -1,6 +1,6 @@
 import 'package:fabric_flutter/component/smart_image.dart';
 import 'package:fabric_flutter/view/view_hero.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps [ViewHero] on a route carrying [arguments], mirroring how the view is

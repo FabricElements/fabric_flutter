@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Derives density-aware spacing values from `Theme.of(context).visualDensity`
 /// so hardcoded paddings, gaps, and fixed heights scale with the user's

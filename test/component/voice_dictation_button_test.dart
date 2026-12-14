@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fabric_flutter/component/voice_dictation_button.dart';
 import 'package:fabric_flutter/helper/app_localizations_delegate.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';

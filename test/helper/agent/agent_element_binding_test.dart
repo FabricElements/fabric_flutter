@@ -4,8 +4,7 @@ import 'package:fabric_flutter/helper/agent/agent_element_index.dart';
 import 'package:fabric_flutter/helper/app_localizations_delegate.dart';
 import 'package:fabric_flutter/serialized/agent_element_snapshot.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Drives [future] to completion by pumping real frames in [step] increments.

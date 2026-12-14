@@ -1,6 +1,6 @@
 import 'package:fabric_flutter/component/stepper_extended.dart';
 import 'package:fabric_flutter/helper/scroll_reveal.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Drives [future] to completion by pumping real frames in [step] increments.

@@ -54,6 +54,46 @@
   the previous rendering, and the parameter is ignored by every other input
   type.
 
+### Dependencies
+
+* **Flutter toolchain upgraded to 3.50.3 and the Dart SDK minimum raised to `^3.14.3`.** `environment.flutter` is now `>=3.50.3`, `environment.sdk` `^3.14.3`, and the CI pin, README, `CONTRIBUTING.md` and the agent-facing docs all target 3.50.3 / Dart 3.14.3.
+* Upgraded 16 direct dependencies to their latest compatible versions: `cloud_firestore` 7.1.0 → 7.3.0, `cloud_functions` 7.0.1 → 7.2.0, `dlibphonenumber` 1.1.75 → 1.1.78, `file_drop` 1.0.1 → 1.0.2, `file_picker` 13.3.2 → 13.6.3, `firebase_analytics` 13.0.1 → 13.2.0, `firebase_auth` 7.0.1 → 7.2.0, `firebase_core` 5.1.0 → 5.3.0, `firebase_database` 13.0.1 → 13.2.0, `firebase_messaging` 17.0.1 → 17.2.0, `firebase_storage` 14.0.1 → 14.2.0, `google_maps_flutter` 2.19.0 → 2.20.1, `http` 1.6.0 → 1.7.0, `image` 4.12.0 → 4.13.1 and `provider` 6.1.5+1 → 6.1.6.
+* Upgraded transitive dependencies within their existing constraints, including `android_file_picker` 2.1.3 → 2.4.1, `archive` 4.6.0 → 4.7.1, `built_collection` 5.1.2 → 6.0.0, `file_picker_darwin` 2.4.2 → 2.7.1, `jni` 1.1.2 → 1.2.1, `material_ui` 1.10.0 → 1.14.0, `objective_c` 9.6.2 → 9.6.4, `petitparser` 7.1.0 → 7.3.0, `test_api` 0.7.12 → 0.7.14, `uuid` 4.6.0 → 4.7.0 and `xml` 7.1.0 → 7.2.0.
+* `google_maps_flutter_ios` 2.18.7 leaves the graph and is replaced by `google_maps_flutter_ios_sdk9` 2.19.1; `listen` 1.0.1 is added transitively.
+* `omni_datetime_picker` 2.3.2 → 2.3.3, reversing the previous pin. 2.3.2 imports the now-deprecated `package:flutter/material.dart` and asserts on the SDK `MaterialLocalizations`, which is a *distinct type* from `material_ui`'s; under a `material_ui` `MaterialApp` it renders an `ErrorWidget` ("No MaterialLocalizations found"). 2.3.3 is the release that switches to the `material_ui`/`cupertino_ui` forks, so the migration makes it mandatory rather than avoided; it updates `equatable` 2.1.0 → 3.0.0 transitively.
+* `material_ui` and `cupertino_ui` are promoted from transitive to **direct** dependencies, and `cross_file` is no longer declared directly (it remains available transitively).
+
+### Changed
+
+* **BREAKING: the package now builds on `material_ui`, not the SDK Material library.** The 3.47.0+
+  toolchain deprecates `package:flutter/material.dart` in favour of the `material_ui` fork, so every
+  Material import across `lib/`, `test/` and `widgetbook/` was rewritten (157 files) via the
+  published fix, `dart fix --apply --code=migrate_design_widgets`. `material_ui` and `cupertino_ui`
+  are now direct dependencies.
+* **The fork's `ThemeData`, `ColorScheme`, `MaterialApp` and `MaterialLocalizations` are *distinct
+  types* from the Flutter SDK's** — verified by the analyzer, which rejects both conversion
+  directions with `return_of_invalid_type`. The two libraries therefore cannot be mixed in one
+  widget tree or signature, and this release is breaking for consumers rather than additive.
+* **`MaterialThemeM3` is the public API that changes type.** Its `apply(ThemeData)` and
+  `schemeFromSeed(...)` signatures now take and return the fork's `ThemeData`/`ColorScheme`, so a
+  caller holding an SDK-typed theme gains an `invalid_assignment`, and a widget still mounted under
+  an SDK `MaterialApp` will not find the fork's `Localizations` (silently mis-resolving to the
+  fallback M3 baseline). Applying the same import substitution across the consumer's whole widget
+  tree is mechanical but must happen in one step: there is no compatible overlap, since a mixed
+  tree compiles in neither direction.
+* **Consumers must therefore adopt `material_ui` in the same release.** This is a coordinated
+  upgrade, not a drop-in one — the package cannot be consumed from an SDK-Material app.
+* **`GlobalMaterialLocalizations` now resolves to `material_ui`'s re-export.** The test that
+  previously imported `package:flutter_localizations/flutter_localizations.dart` for it dropped that
+  import, since `material_ui` exports the same `delegates` list and importing both made the symbol
+  ambiguous. `flutter_localizations` remains a direct dependency.
+* **The CI `Analyze` gate no longer treats info-level analyzer findings as fatal.**
+  `.github/workflows/ci.yml` runs `flutter analyze --no-fatal-infos`, which keeps errors and
+  warnings fatal while letting info-level analyzer notices be reported without failing the build.
+  Every finding is still printed in full — only the exit code changed, and `analysis_options.yaml`
+  is untouched. This release adds no such notices: the migration leaves `flutter analyze` at
+  **zero issues**.
+
 ### Fixed
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view

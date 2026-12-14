@@ -20,7 +20,7 @@
 // error).  Before the fix these tests fail because the operations throw.
 
 import 'package:fabric_flutter/state/state_shared.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
