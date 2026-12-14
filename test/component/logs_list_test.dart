@@ -1,7 +1,7 @@
 import 'package:fabric_flutter/component/logs_list.dart';
 import 'package:fabric_flutter/helper/options.dart';
 import 'package:fabric_flutter/serialized/logs_data.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 

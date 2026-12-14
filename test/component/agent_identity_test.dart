@@ -14,7 +14,7 @@ import 'package:fabric_flutter/component/smart_image.dart';
 import 'package:fabric_flutter/component/user_avatar.dart';
 import 'package:fabric_flutter/helper/agent/agent_element_index.dart';
 import 'package:fabric_flutter/helper/options.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 

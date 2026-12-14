@@ -6,7 +6,7 @@ import 'package:fabric_flutter/state/state_drop_zone.dart';
 import 'package:fabric_flutter/helper/app_global.dart';
 import 'package:fabric_flutter/helper/app_localizations_delegate.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Builds a [MediaDataUpload] with sensible defaults for testing dedup logic.

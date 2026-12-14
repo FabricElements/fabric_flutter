@@ -43,6 +43,7 @@ Sourced directly from [`pubspec.yaml`](pubspec.yaml).
 | **Drag & drop** | `file_drop` ^1.0.1 (native drop events for `DropRegion`; the web build uses the browser drag-and-drop API instead) |
 | **Maps & web views** | `google_maps_flutter` ^2.19.0, `webview_flutter` ^4.14.1, `webview_flutter_android` ^4.14.1, `webview_flutter_wkwebview` ^3.27.2, `web` ^1.1.2, `pointer_interceptor` ^0.10.1+3 |
 | **Localization & i18n** | `flutter_localizations`, `devicelocale` ^0.9.1, `intl` ^0.20.3, `dlibphonenumber` ^1.1.74 |
+| **Design system** | `material_ui` ^1.14.0, `cupertino_ui` ^1.1.8 (Flutter 3.50+ deprecates `package:flutter/material.dart` in favour of `material_ui`) |
 | **UI & content** | `google_fonts` ^9.0.0, `cupertino_icons` ^2.0.0, `omni_datetime_picker` ^2.3.3, `scrollable_positioned_list` ^0.3.8, `gap` ^3.0.1, `json_explorer` ^0.1.2 |
 | **Utilities** | `package_info_plus` ^10.2.2, `url_launcher` ^6.3.3, `collection` ^1.19.1, `ansicolor` ^2.0.3 |
 | **Dev only** | `widgetbook` ^3.25.0 (catalog in `widgetbook/`, not exported from `lib/`) |

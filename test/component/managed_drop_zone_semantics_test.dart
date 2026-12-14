@@ -1,7 +1,7 @@
 import 'package:fabric_flutter/component/managed_drop_zone.dart';
 import 'package:fabric_flutter/helper/app_localizations_delegate.dart';
 import 'package:fabric_flutter/helper/drop_file_format.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps a [ManagedDropZone] with the bundled localizations loaded so the

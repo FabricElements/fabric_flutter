@@ -1,5 +1,5 @@
 import 'package:fabric_flutter/serialized/user_status.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import '../helper/firestore_helper.dart';

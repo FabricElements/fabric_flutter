@@ -1,5 +1,5 @@
 import 'package:fabric_flutter/helper/route_helper.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Builds a [RouteHelper] with a shared, predictable route map.

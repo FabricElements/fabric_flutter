@@ -1,5 +1,5 @@
 import 'package:fabric_flutter/helper/automation_key.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps a route named [routeName] whose body records the scoped key for [control].

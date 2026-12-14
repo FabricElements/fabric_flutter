@@ -2,7 +2,7 @@ import 'package:fabric_flutter/component/upload_image_media.dart';
 import 'package:fabric_flutter/helper/app_localizations_delegate.dart';
 import 'package:fabric_flutter/helper/media_helper.dart';
 import 'package:fabric_flutter/serialized/media_data.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Localizations used so the three menu items render distinguishable labels.

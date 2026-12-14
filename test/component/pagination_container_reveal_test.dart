@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:fabric_flutter/component/pagination_container.dart';
 import 'package:fabric_flutter/helper/scroll_reveal.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A fake paged source that follows the container's data contract.

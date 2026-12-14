@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:fabric_flutter/component/expressive_fab.dart';
 import 'package:fabric_flutter/helper/m3_expressive_shape_border.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps [child] inside a themed scaffold so theme lookups resolve.

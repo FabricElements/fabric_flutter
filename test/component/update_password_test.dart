@@ -2,7 +2,7 @@ import 'package:fabric_flutter/component/input_data.dart';
 import 'package:fabric_flutter/component/update_password.dart';
 import 'package:fabric_flutter/helper/app_localizations_delegate.dart';
 import 'package:fabric_flutter/serialized/password_data.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Pumps [child] with a loaded localization delegate so the staged field labels

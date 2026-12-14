@@ -1,6 +1,6 @@
 import 'package:fabric_flutter/component/smart_image.dart';
 import 'package:fabric_flutter/view/view_featured.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Wraps [child] in a minimal routed app so [ViewFeatured]'s action button can
