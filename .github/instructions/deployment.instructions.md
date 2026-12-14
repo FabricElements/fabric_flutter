@@ -38,7 +38,7 @@ not block a merge.
 | Step | Command | Purpose |
 |------|---------|---------|
 | Checkout | `actions/checkout@v7` | Clean source snapshot. |
-| Setup Flutter | `subosito/flutter-action@v2`, channel `stable`, version `3.47.8`, cache enabled | Pins the exact toolchain so results are reproducible. |
+| Setup Flutter | `subosito/flutter-action@v2`, channel `stable`, version `3.50.3`, cache enabled | Pins the exact toolchain so results are reproducible. |
 | Restore build cache | `actions/cache@v4` on `.dart_tool/build` | Makes the generated-code rebuild near-instant on a cache hit. |
 | Install dependencies | `flutter pub get` | Must always run first. |
 | Rebuild generated code | `dart run build_runner build --delete-conflicting-outputs` | Regenerates `*.g.dart` before analysis/tests; catches drift between models and generated files. |
@@ -62,8 +62,8 @@ must never be given a different toolchain or a skipped rebuild.
 
 - **`version`** — the single source of truth. Must match the latest `CHANGELOG.md` release heading
   and the version badge in `README.md`. The three move together; never update one without the others.
-- **`environment.sdk`** — Dart SDK constraint (currently `^3.13.7`).
-- **`environment.flutter`** — Flutter SDK constraint (currently `>=3.47.8`).
+- **`environment.sdk`** — Dart SDK constraint (currently `^3.14.3`).
+- **`environment.flutter`** — Flutter SDK constraint (currently `>=3.50.3`).
 - **Dependency versions** — keep them in sync with the `Core Dependencies` table in `README.md`.
   When bumping a dependency, update both files and add a `### Dependencies` entry in `CHANGELOG.md`.
 

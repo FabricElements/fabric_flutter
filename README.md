@@ -20,7 +20,7 @@ The package provides production-ready, Firebase-powered building blocks:
 
 **Operational flow:** A consumer app wraps its widget tree with the `InitApp` component (`lib/component/init_app.dart`), which bootstraps the provider tree (`StateGlobal`, `StateUser`, `StateAnalytics`, `StateNotifications`, `StateUsers`, `StateViewAuth`). `StateUser` listens to `FirebaseAuth.authStateChanges()`, resolves the ID token and custom claims, and loads the user document from Firestore; UI widgets then react via `context.watch`/`Provider.of`. Routing is handled by Flutter's built-in named routes assembled by `RouteHelper` into public, authenticated, and admin route tables.
 
-**Requirements:** Dart SDK `^3.13.7` and Flutter `>=3.47.8` (stable channel).
+**Requirements:** Dart SDK `^3.14.3` and Flutter `>=3.50.3` (stable channel).
 
 ---
 
@@ -32,7 +32,7 @@ Sourced directly from [`pubspec.yaml`](pubspec.yaml).
 
 | Category | Packages |
 |----------|----------|
-| **SDK** | Dart `^3.13.7`, Flutter (stable channel, `>=3.47.8`) |
+| **SDK** | Dart `^3.14.3`, Flutter (stable channel, `>=3.50.3`) |
 | **State management** | `provider` ^6.1.5+1 (`ChangeNotifier` — no Riverpod/Bloc/GetX) |
 | **Firebase / backend** | `firebase_core` ^5.1.0, `firebase_auth` ^7.0.1, `cloud_firestore` ^7.1.0, `cloud_functions` ^7.0.1, `firebase_storage` ^14.0.1, `firebase_analytics` ^13.0.1, `firebase_messaging` ^17.0.1, `firebase_database` ^13.0.1 |
 | **Authentication** | `firebase_auth`, `google_sign_in` ^7.2.0, `google_sign_in_web` ^1.1.3 |
@@ -150,7 +150,7 @@ Because `fabric_flutter` is a package rather than an app, "compilation" here mea
 ### Prerequisites
 
 - **Flutter SDK** — stable channel. Confirm with `flutter --version`; switch with `flutter channel stable && flutter upgrade` if needed.
-- **Dart SDK** — `^3.13.7` (bundled with Flutter 3.47.8).
+- **Dart SDK** — `^3.14.3` (bundled with Flutter 3.50.3).
 - **Firebase project** — required only by host apps that exercise the Firebase-backed widgets/state; configure Firebase for your target platforms.
 
 ### Setup Steps

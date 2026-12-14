@@ -51,7 +51,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.47.8
+          flutter-version: 3.50.3
           channel: 'stable'
           cache: true
 
@@ -115,7 +115,7 @@ jobs:
             'chore(test): regenerate widgetbook golden baselines on Linux' \
             '' \
             'Baselines are platform-sensitive and CI runs on ubuntu-latest.' \
-            'Regenerated with Flutter 3.47.8 on ubuntu-latest using the same test' \
+            'Regenerated with Flutter 3.50.3 on ubuntu-latest using the same test' \
             'command, then re-run without --update-goldens to confirm they match.' \
             'No comparator or tolerance change.' > /tmp/goldens-commit-msg.txt
 
@@ -146,7 +146,7 @@ jobs:
 
             ## Verification
 
-            Generated with Flutter 3.47.8 on `ubuntu-latest` by the
+            Generated with Flutter 3.50.3 on `ubuntu-latest` by the
             `Update golden baselines` workflow, then re-run **without**
             `--update-goldens` on the same runner to confirm the committed baselines
             match.

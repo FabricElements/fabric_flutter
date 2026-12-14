@@ -54,6 +54,37 @@
   the previous rendering, and the parameter is ignored by every other input
   type.
 
+### Dependencies
+
+* **Flutter toolchain upgraded to 3.50.3 and the Dart SDK minimum raised to `^3.14.3`.** `environment.flutter` is now `>=3.50.3`, `environment.sdk` `^3.14.3`, and the CI pin, README, `CONTRIBUTING.md` and the agent-facing docs all target 3.50.3 / Dart 3.14.3.
+* Upgraded 16 direct dependencies to their latest compatible versions: `cloud_firestore` 7.1.0 → 7.3.0, `cloud_functions` 7.0.1 → 7.2.0, `dlibphonenumber` 1.1.75 → 1.1.78, `file_drop` 1.0.1 → 1.0.2, `file_picker` 13.3.2 → 13.6.3, `firebase_analytics` 13.0.1 → 13.2.0, `firebase_auth` 7.0.1 → 7.2.0, `firebase_core` 5.1.0 → 5.3.0, `firebase_database` 13.0.1 → 13.2.0, `firebase_messaging` 17.0.1 → 17.2.0, `firebase_storage` 14.0.1 → 14.2.0, `google_maps_flutter` 2.19.0 → 2.20.1, `http` 1.6.0 → 1.7.0, `image` 4.12.0 → 4.13.1 and `provider` 6.1.5+1 → 6.1.6.
+* Upgraded transitive dependencies within their existing constraints, including `android_file_picker` 2.1.3 → 2.4.1, `archive` 4.6.0 → 4.7.1, `built_collection` 5.1.2 → 6.0.0, `file_picker_darwin` 2.4.2 → 2.7.1, `jni` 1.1.2 → 1.2.1, `material_ui` 1.10.0 → 1.14.0, `objective_c` 9.6.2 → 9.6.4, `petitparser` 7.1.0 → 7.3.0, `test_api` 0.7.12 → 0.7.14, `uuid` 4.6.0 → 4.7.0 and `xml` 7.1.0 → 7.2.0.
+* `google_maps_flutter_ios` 2.18.7 leaves the graph and is replaced by `google_maps_flutter_ios_sdk9` 2.19.1; `listen` 1.0.1 is added transitively.
+* `omni_datetime_picker` stays pinned at 2.3.2. Version 2.3.3 switches to the `material_ui`/`cupertino_ui` forks, whose `MaterialLocalizations` type differs from the Flutter SDK's, so the picker renders an `ErrorWidget` ("No MaterialLocalizations found"). The pin is deliberate and unchanged by this release.
+
+### Changed
+
+* **The `package:flutter/material.dart` deprecation is deliberately not acted on.** The 3.47.0+
+  toolchain marks the SDK Material library deprecated in favour of the `material_ui` fork, and the
+  published fix (`dart fix --apply --code=migrate_design_widgets`) rewrites every Material import
+  accordingly. The fork's `ThemeData`, `ColorScheme`, `MaterialApp` and `MaterialLocalizations` are
+  *distinct types* from the Flutter SDK's, so the two libraries cannot be mixed in one widget tree
+  or signature.
+* **Migrating would therefore break this package's public API in both directions.**
+  `MaterialThemeUtil` takes and returns the SDK `ColorScheme`, `AppBarThemeData`,
+  `NavigationBarThemeData`, `NavigationRailThemeData`, `DrawerThemeData`,
+  `FloatingActionButtonThemeData`, `InputDecorationThemeData`, `SnackBarThemeData`,
+  `BottomSheetThemeData`, `PopupMenuThemeData` and `TooltipThemeData`, while `InitApp`,
+  `ConnectionStatus`, `StepperExtended` and `LoadingScreen` expose SDK `ThemeData`/`ColorScheme` in
+  their signatures. A migrated build fails for consumers at compile time (passing SDK-typed theme
+  data becomes an `invalid_assignment`) and mis-resolves theme data at runtime (a fork
+  `Theme.of(context)` returns the fallback M3 purple instead of the seeded scheme provided by the
+  SDK `MaterialApp`).
+* Because the fix is all-or-nothing across the whole surface, the package stays on the SDK Material
+  library until consumers and the wider ecosystem migrate together. The analyzer reports this as
+  `info` severity, not an error, so the release is not blocked.
+* No public API changes. Callers are unaffected.
+
 ### Fixed
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
