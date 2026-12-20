@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:image_network/image_network.dart';
 
 import '../helper/agent/agent_element_binding.dart';
 import '../helper/app_localizations_delegate.dart';
@@ -507,42 +506,49 @@ class _SmartImageState extends State<SmartImage> {
             ),
           );
         } else {
-          late BoxFitWeb fitWeb;
-          switch (widget.fit) {
-            case BoxFit.contain:
-              fitWeb = BoxFitWeb.contain;
-              break;
-            case BoxFit.fill:
-              fitWeb = BoxFitWeb.fill;
-              break;
-            case BoxFit.none:
-              fitWeb = BoxFitWeb.contain;
-              break;
-            case BoxFit.scaleDown:
-              fitWeb = BoxFitWeb.contain;
-              break;
-            case BoxFit.cover:
-              fitWeb = BoxFitWeb.cover;
-              break;
-            case BoxFit.fitHeight:
-              fitWeb = BoxFitWeb.contain;
-              break;
-            case BoxFit.fitWidth:
-              fitWeb = BoxFitWeb.contain;
-              break;
-          }
           children.add(
             Positioned.fill(
+              // `RenderImage` absorbs hit tests, so without this the web image
+              // would swallow taps meant for a tappable card behind it.
               child: IgnorePointer(
-                child: ImageNetwork(
-                  image: path,
-                  width: realWidth,
-                  height: realHeight,
+                child: Image.network(
+                  path,
+                  fit: widget.fit,
+                  filterQuality: FilterQuality.high,
                   key: ValueKey<String>(path),
-                  onError: errorPlaceholder,
-                  onLoading: loadingPlaceholder,
-                  fitWeb: fitWeb,
-                  fitAndroidIos: widget.fit,
+                  webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                  errorBuilder:
+                      (
+                        BuildContext context,
+                        Object exception,
+                        StackTrace? stackTrace,
+                      ) {
+                        return errorPlaceholder;
+                      },
+                  loadingBuilder:
+                      (
+                        BuildContext context,
+                        Widget child,
+                        ImageChunkEvent? loadingProgress,
+                      ) {
+                        if (loadingProgress == null) return child;
+                        return loadingPlaceholder;
+                      },
+                  frameBuilder:
+                      (
+                        BuildContext context,
+                        Widget child,
+                        int? frame,
+                        bool wasSynchronouslyLoaded,
+                      ) {
+                        if (wasSynchronouslyLoaded) return child;
+                        return AnimatedOpacity(
+                          opacity: frame == null ? 0 : 1,
+                          duration: M3Motion.resolve(context, M3Motion.medium2),
+                          curve: M3Motion.standardDecelerate,
+                          child: child,
+                        );
+                      },
                 ),
               ),
             ),
