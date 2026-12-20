@@ -45,6 +45,12 @@ dependencies:
   cupertino_icons: ^2.0.0
   google_fonts: ^9.0.0
   pointer_interceptor: ^0.10.1+3
+  # Web image rendering. Image.network's CanvasKit decode path cannot load our
+  # media host: api.furcata.com sends no `access-control-allow-origin`, so the
+  # XHR is blocked. image_network renders through a real HTML <img>, which is
+  # not subject to CORS read restrictions, so it is what makes cross-origin
+  # images work on web. See the `_webImage` branch in lib/component/smart_image.dart.
+  image_network: ^2.6.0
   # 2.3.3 is required alongside the material_ui migration: 2.3.2 imports the
   # deprecated package:flutter/material.dart and asserts on the SDK
   # MaterialLocalizations, which is a distinct type from material_ui's. Under a

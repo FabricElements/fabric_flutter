@@ -20,6 +20,22 @@ final RegExp sdkMaterialImport = RegExp(
   multiLine: true,
 );
 
+/// The only files permitted to import an SDK material library, and why.
+///
+/// Keyed by exact repository-relative path so the exception cannot widen: a new
+/// import anywhere else still fails, and renaming the file drops the exception.
+/// Each entry isolates the import rather than letting it spread through the
+/// codebase.
+const Map<String, String> sdkMaterialImportAllowList = <String, String>{
+  'lib/component/legacy_material_scope.dart':
+      'Deliberately supplies an SDK `Material` ancestor so that '
+      'image_network — a dependency that has not migrated to material_ui and '
+      'builds an unconditional InkWell — can render on web. Its own '
+      'android/ios and web rendering are the only paths that load '
+      'cross-origin images from this host, whose response carries no '
+      'access-control-allow-origin header. See the comment in that file.',
+};
+
 /// Returns the SDK material libraries imported or exported by [source].
 List<String> findSdkMaterialImports(String source) => sdkMaterialImport
     .allMatches(source)
@@ -62,6 +78,19 @@ void main() {
 
         // Assert
         expect(imports, ['cupertino']);
+      });
+
+      test('should flag a prefixed SDK material import', () {
+        // Arrange
+        const source =
+            "import 'package:flutter/material.dart' as sdk;\n"
+            "import 'package:flutter/material.dart' show Material;\n";
+
+        // Act
+        final imports = findSdkMaterialImports(source);
+
+        // Assert
+        expect(imports, ['material', 'material']);
       });
 
       test('should ignore the material_ui and cupertino_ui forks', () {
@@ -113,10 +142,12 @@ void main() {
       });
     });
 
-    test('should not import an SDK material library from lib', () {
+    test('should only allow an SDK material import in the allow-listed file', () {
       // Arrange
       final violations = <String>[];
       for (final path in dartFilesUnder('lib')) {
+        final normalized = path.replaceAll(r'\', '/');
+        if (sdkMaterialImportAllowList.containsKey(normalized)) continue;
         final source = File(path).readAsStringSync();
         for (final library in findSdkMaterialImports(source)) {
           violations.add('$path imports package:flutter/$library.dart');
@@ -132,11 +163,66 @@ void main() {
             'moved Material and Cupertino out of the SDK; the SDK widgets '
             'assert an exact-type ancestor lookup for types material_ui '
             'redeclares, so mixing the two raises "No Material widget found" '
-            'at runtime:\n${violations.join('\n')}',
+            'at runtime. The only sanctioned exception is '
+            'lib/component/legacy_material_scope.dart:\n'
+            '${violations.join('\n')}',
       );
     });
 
-    test('should not depend on image_network', () {
+    test('should have no dead entries in the SDK material allow-list', () {
+      // Arrange
+      final existing = dartFilesUnder('lib')
+          .map((path) => path.replaceAll(r'\', '/'))
+          .toSet();
+
+      // Act
+      final dead = sdkMaterialImportAllowList.keys
+          .where((path) => !existing.contains(path))
+          .toList();
+
+      // Assert
+      expect(
+        dead,
+        isEmpty,
+        reason:
+            'Every allow-list entry must name a file that exists, so a '
+            'renamed or deleted exception is deleted rather than left behind '
+            'silently permitting the path it used to guard.',
+      );
+    });
+
+    test('should keep the allow-listed exception minimal and justified', () {
+      // Arrange
+      final source = File('lib/component/legacy_material_scope.dart')
+          .readAsStringSync();
+
+      // Act
+      final imports = findSdkMaterialImports(source);
+
+      // Assert
+      expect(
+        imports,
+        ['material'],
+        reason:
+            'The exception must import exactly one SDK library. Importing '
+            '`cupertino` as well, or a second material import, means the '
+            'exception is growing.',
+      );
+      expect(
+        source,
+        contains('show Material'),
+        reason:
+            'Narrow the import with `show` so the legacy library cannot leak '
+            'into the file unnoticed.',
+      );
+      expect(
+        sdkMaterialImportAllowList['lib/component/legacy_material_scope.dart'],
+        isNotNull,
+        reason: 'The exception must carry a written justification.',
+      );
+    });
+
+    test('should keep image_network for cross-origin web image loading', () {
       // Arrange
       final pubspec = File('pubspec.yaml').readAsStringSync();
 
@@ -146,44 +232,51 @@ void main() {
       // Assert
       expect(
         declared,
-        isFalse,
+        isTrue,
         reason:
-            'image_network 2.6.0 imports package:flutter/material.dart and '
-            'builds an unconditional InkWell, which asserts on the SDK '
-            'Material type and throws "No Material widget found" under a '
-            'material_ui MaterialApp. Use Image.network from material_ui '
-            'instead (see lib/component/smart_image.dart).',
+            'The media host this package loads from sends no '
+            'access-control-allow-origin header, so Image.network\'s '
+            'CanvasKit decode path (an XHR) is blocked on web. image_network '
+            'renders through a real HTML <img>, which is not subject to CORS '
+            'read restrictions. Removing it breaks cross-origin web images.',
       );
     });
 
-    test('should keep the web image path rendering through Image.network', () {
+    test('should keep the web image path rendering through ImageNetwork', () {
       // Arrange
       final source = File('lib/component/smart_image.dart').readAsStringSync();
 
       // Act & Assert
-      // The dependency was removed to fix the assertion, so assert what
-      // replaced it: a naive "image_network is gone" check also passes if the
-      // web branch renders nothing at all.
       expect(
         source,
-        contains('Image.network'),
-        reason: 'SmartImage must still render network images on web.',
+        contains('ImageNetwork('),
+        reason:
+            'SmartImage must render web images through ImageNetwork, which '
+            'uses an HTML <img> and therefore works cross-origin.',
       );
       expect(
         source,
-        contains('webHtmlElementStrategy: WebHtmlElementStrategy.fallback'),
+        contains('LegacyMaterialScope('),
         reason:
-            'The web path needs the <img> fallback for cross-origin images '
-            'that the decode path cannot fetch. It is only honoured when no '
-            'headers are passed, so the web call site must not set headers.',
+            'ImageNetwork builds an unconditional InkWell, which asserts on an '
+            'SDK `Material` ancestor that a material_ui tree does not provide. '
+            'Without this wrapper it throws "No Material widget found" on web.',
       );
       expect(
         source,
         contains('IgnorePointer'),
         reason:
-            'RenderImage absorbs hit tests, so a bare Image.network on web '
-            'swallows taps meant for a tappable card behind it. The web image '
-            'must stay pointer-transparent.',
+            'ImageNetwork\'s overlay InkWell uses HitTestBehavior.opaque, so a '
+            'bare ImageNetwork swallows taps meant for a tappable card behind '
+            'it. The web image must stay pointer-transparent.',
+      );
+      expect(
+        source,
+        isNot(contains('webHtmlElementStrategy:')),
+        reason:
+            'The <img> strategy was a workaround for the missing dependency. '
+            'With ImageNetwork restored it is dead code, and leaving it would '
+            'imply two competing web rendering paths.',
       );
     });
   });
