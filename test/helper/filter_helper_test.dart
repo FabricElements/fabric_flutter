@@ -843,6 +843,127 @@ void main() {
             expect(sql, contains('"abuse"'));
           },
         );
+
+        test('toSQL should reject a non-list membership value instead of '
+            'dropping the predicate', () {
+          // Arrange — a scalar where a list is expected is malformed. Omitting
+          // the predicate would silently widen the query to the whole table
+          // while the caller believes a constraint was applied, so the
+          // malformed shape is reported instead.
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: 'active',
+            ),
+          ];
+
+          // Act / Assert
+          expect(
+            () => FilterHelper.toSQL(table: 'users', filterData: filters),
+            throwsArgumentError,
+          );
+        });
+
+        test('toSQL should reject a non-list membership value in every '
+            'dialect', () {
+          // Arrange — the rejection must not depend on the dialect, otherwise a
+          // caller could obtain an unfiltered query by switching dialect.
+          final filters = [
+            FilterData(
+              id: 'role_id',
+              type: InputDataType.int,
+              operator: operator,
+              value: 7,
+            ),
+          ];
+
+          // Act / Assert
+          for (final dialect in SQLQueryType.values) {
+            expect(
+              () => FilterHelper.toSQL(
+                table: 'accounts',
+                filterData: filters,
+                sqlQueryType: dialect,
+              ),
+              throwsArgumentError,
+              reason: 'dialect $dialect must not swallow the malformed value',
+            );
+          }
+        });
+
+        test('toSQL should reject a non-list membership value alongside a '
+            'valid filter', () {
+          // Arrange — the malformed row must not be skipped while the sibling
+          // filter still narrows the query: that would return rows the caller
+          // explicitly excluded.
+          final filters = [
+            FilterData(
+              id: 'tenant',
+              type: InputDataType.string,
+              operator: FilterOperator.equal,
+              value: 'acme',
+            ),
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: 'active',
+            ),
+          ];
+
+          // Act / Assert
+          expect(
+            () => FilterHelper.toSQL(table: 'users', filterData: filters),
+            throwsArgumentError,
+          );
+        });
+
+        test(
+          'toSQL should keep a null-valued membership shell unconstrained',
+          () {
+            // Arrange — an unfinished row has no value yet. It describes no
+            // constraint, so it is dropped rather than rejected: rejecting it
+            // would break the editor's intermediate state.
+            final filters = [
+              FilterData(
+                id: 'status',
+                type: InputDataType.string,
+                operator: operator,
+                value: null,
+              ),
+            ];
+
+            // Act
+            final sql = FilterHelper.toSQL(table: 'users', filterData: filters);
+
+            // Assert
+            expect(sql, isNotNull);
+            expect(sql, isNot(contains(sqlToken)));
+            expect(sql, contains('select * from `users`'));
+          },
+        );
+
+        test('toSQLEncoded should reject a non-list membership value', () {
+          // Arrange — the encoded entry point must not hide the rejection
+          // behind a base64 payload, which would widen the query the same way.
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: 'active',
+            ),
+          ];
+
+          // Act / Assert
+          expect(
+            () =>
+                FilterHelper.toSQLEncoded(table: 'users', filterData: filters),
+            throwsArgumentError,
+          );
+        });
       });
 
       group('$operatorName encoding / decoding', () {

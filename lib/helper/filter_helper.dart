@@ -279,7 +279,7 @@ class FilterHelper {
           subQuery += '${filter.id} <= $value2';
           break;
         case FilterOperator.whereIn:
-          final inValues = _membershipValues(filter) ?? const <dynamic>[];
+          final inValues = _membershipValuesStrict(filter) ?? const <dynamic>[];
           if (inValues.isEmpty) break;
           subQuery +=
               '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
@@ -297,7 +297,8 @@ class FilterHelper {
           subQuery += ')';
           break;
         case FilterOperator.whereNotIn:
-          final notInValues = _membershipValues(filter) ?? const <dynamic>[];
+          final notInValues =
+              _membershipValuesStrict(filter) ?? const <dynamic>[];
           if (notInValues.isEmpty) break;
           subQuery +=
               '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
@@ -503,6 +504,38 @@ class FilterHelper {
     final value = filter.value;
     if (value is! List) return null;
     return value.where((member) => member != null).toList();
+  }
+
+  /// The real members of a membership [filter], rejecting a malformed value.
+  ///
+  /// A membership operator is defined over a list, so a non-null value that is
+  /// not a list is a malformed filter rather than an empty one. Dropping the
+  /// predicate for such a value would silently widen the query to the whole
+  /// table while the caller believes a constraint was applied, so the malformed
+  /// shape is reported instead — matching the strict list cast this method
+  /// replaced and the shared filter contract, which rejects a scalar operand
+  /// for `whereIn` / `whereNotIn`.
+  ///
+  /// A null value is *not* malformed: it is an unfinished filter shell, a
+  /// normal intermediate UI state that describes no constraint at all. It is
+  /// returned as `null` so callers can omit the predicate, and every operator
+  /// other than the two membership operators is returned as `null` unchanged.
+  ///
+  /// Use this where a malformed filter must not pass silently — SQL generation
+  /// in particular, where omission broadens the query. [filterJSON] deliberately
+  /// keeps using [_membershipValues], so an in-memory pass never throws.
+  static List<dynamic>? _membershipValuesStrict(FilterData filter) {
+    final value = filter.value;
+    if (_isMembershipOperator(filter.operator) &&
+        value != null &&
+        value is! List) {
+      throw ArgumentError.value(
+        value,
+        'filter.value',
+        '${filter.operator} requires a list value',
+      );
+    }
+    return _membershipValues(filter);
   }
 
   /// Whether [filter] is a membership filter with at least one real member.

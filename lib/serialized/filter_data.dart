@@ -159,7 +159,7 @@ class FilterData {
                   ? value
                         .map((e) => (e as DateTime?)?.toIso8601String())
                         .toList()
-                  : <dynamic>[];
+                  : (value as DateTime?)?.toIso8601String();
             } else {
               finalValue = (value as DateTime?)?.toIso8601String();
             }

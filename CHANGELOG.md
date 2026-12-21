@@ -145,6 +145,20 @@
   drops the predicate exactly as an empty list does, and a mixed list renders
   only its real members.
 
+* **A malformed `whereIn` / `whereNotIn` value can no longer widen a query.**
+  `toSQL` treated any non-list membership value as an empty one and dropped the
+  predicate, so a scalar where a list belongs — a shape the shared filter
+  contract rejects — produced an unfiltered `select * from <table>` while the
+  caller believed a constraint was applied. A non-null non-list value is now
+  reported with an `ArgumentError` for both operators and in every dialect, and
+  `toSQLEncoded` propagates it rather than hiding it behind the payload. A
+  null-valued filter shell is unaffected: it is an unfinished row that
+  describes no constraint, so it still drops the predicate instead of
+  throwing. `FilterData` no longer collapses a malformed scalar date value to
+  `[]` on `toJson` either, which previously turned a malformed filter into a
+  cleared one on the wire; the scalar keeps its ISO 8601 form, and a null value
+  still serializes as `null`.
+
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
   resets, disposes, or supersedes the state that owns an in-flight
   `StateAPI` / `StateCollection` / `StateDocument` request, and the resulting

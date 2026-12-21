@@ -589,6 +589,47 @@ void main() {
             expect(filter.value, isEmpty);
           },
         );
+
+        test('should not clear a malformed scalar date value on toJson', () {
+          // Arrange — a scalar where a list is expected is malformed. Mapping it
+          // to an empty list would turn a malformed filter into a cleared one
+          // and hide the bad shape from the wire payload.
+          final filter = FilterData(
+            id: 'created',
+            type: InputDataType.date,
+            operator: operator,
+            value: DateTime.utc(2024, 1, 1),
+          );
+
+          // Act
+          final json = filter.toJson();
+
+          // Assert — the scalar is preserved as its ISO string rather than
+          // silently collapsing to `[]`.
+          expect(json['value'], isNot(isA<List>()));
+          expect(json['value'], isNotNull);
+          expect((json['value'] as String).startsWith('2024-01-01'), isTrue);
+        });
+
+        test(
+          'should serialize a null date value as null, not an empty list',
+          () {
+            // Arrange — an unfinished row carries no value at all, which is
+            // distinct from a malformed scalar.
+            final filter = FilterData(
+              id: 'created',
+              type: InputDataType.date,
+              operator: operator,
+              value: null,
+            );
+
+            // Act
+            final json = filter.toJson();
+
+            // Assert
+            expect(json['value'], isNull);
+          },
+        );
       });
     }
 
