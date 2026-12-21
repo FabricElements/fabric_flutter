@@ -697,6 +697,39 @@ void main() {
           expect(sql, contains('select * from `items`'));
         });
 
+        test('toSQL should drop the predicate for an empty list in every '
+            'dialect', () {
+          // Arrange — the empty list is cleared before it reaches the query
+          // builder, so no dialect renders `IN ()` / `NOT IN ()`. Every dialect
+          // therefore returns the same unconstrained skeleton, and an empty
+          // list matches everything in SQL for both operators.
+          final filters = [
+            FilterData(
+              id: 'x',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[],
+            ),
+          ];
+
+          // Act
+          final results = {
+            for (final dialect in SQLQueryType.values)
+              dialect: FilterHelper.toSQL(
+                table: 'items',
+                filterData: filters,
+                sqlQueryType: dialect,
+              ),
+          };
+
+          // Assert
+          for (final sql in results.values) {
+            expect(sql, isNotNull);
+            expect(sql, isNot(contains(sqlToken)));
+            expect(sql, contains('select * from `items`'));
+          }
+        });
+
         test('toSQL bigQuery wraps date values in DATE()', () {
           // Arrange
           final dt = DateTime.utc(2024, 3, 1);
@@ -1010,6 +1043,128 @@ void main() {
           // matches nothing rather than silently falling back to substring
           // matching on the string form of a [DateTime].
           expect(result, isEmpty);
+        });
+
+        test('should skip rows with a null or missing value', () {
+          // Arrange — a null-valued filter entry never compares anything, so
+          // it must not count toward the match total. A row that was never
+          // genuinely compared is excluded, exactly as `col IN (...)` and
+          // `col NOT IN (...)` are unknown against a null column in SQL.
+          final filters = [
+            FilterData(
+              id: 'score',
+              type: InputDataType.int,
+              operator: operator,
+              value: [1],
+            ),
+          ];
+          final data = [
+            {'score': 1},
+            {'score': null},
+            <String, dynamic>{},
+            {'score': 2},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          if (operator == FilterOperator.whereIn) {
+            expect(result, <dynamic>[
+              {'score': 1},
+            ]);
+          } else {
+            expect(result, <dynamic>[
+              {'score': 2},
+            ]);
+          }
+        });
+
+        test('should not treat a null-valued entry as a match alongside a '
+            'matching entry', () {
+          // Arrange — two entries, one matching and one whose value is null.
+          // The null entry can never be satisfied, so the row is excluded even
+          // though the other entry matched.
+          final filters = [
+            FilterData(
+              id: 'country',
+              type: InputDataType.string,
+              operator: FilterOperator.equal,
+              value: 'US',
+            ),
+            FilterData(
+              id: 'name',
+              type: InputDataType.string,
+              operator: FilterOperator.equal,
+              value: null,
+            ),
+          ];
+          final data = [
+            {'country': 'US', 'name': 'ada'},
+            {'country': 'US', 'name': null},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          expect(result, isEmpty);
+        });
+
+        test('should match an equivalent instant across UTC and local', () {
+          // Arrange — `DateTime.==` also compares the UTC flag, so the same
+          // moment expressed in local time would never equal a UTC member.
+          // Membership is about the instant, not its representation.
+          final instant = DateTime.utc(2026, 1, 1, 12);
+          final filters = [
+            FilterData(
+              id: 'created_at',
+              type: InputDataType.dateTime,
+              operator: operator,
+              value: [instant],
+            ),
+          ];
+          final data = [
+            {'created_at': instant.toLocal()},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          if (operator == FilterOperator.whereIn) {
+            expect(result, hasLength(1));
+          } else {
+            expect(result, isEmpty);
+          }
+        });
+
+        test('should ignore null and non-DateTime list members', () {
+          // Arrange — the multi-value editor starts a row blank, so a null
+          // member is routine. It never matches, and it must not throw.
+          final filters = [
+            FilterData(
+              id: 'created_at',
+              type: InputDataType.dateTime,
+              operator: operator,
+              value: [null, DateTime.utc(2026, 1, 1)],
+            ),
+          ];
+          final data = [
+            {'created_at': DateTime.utc(2026, 1, 1)},
+            {'created_at': DateTime.utc(2026, 1, 2)},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          final matched = result.map((e) => e['created_at']).toList();
+          if (operator == FilterOperator.whereIn) {
+            expect(matched, <dynamic>[DateTime.utc(2026, 1, 1)]);
+          } else {
+            expect(matched, <dynamic>[DateTime.utc(2026, 1, 2)]);
+          }
         });
       });
     }

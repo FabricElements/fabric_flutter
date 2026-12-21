@@ -460,6 +460,21 @@ class FilterHelper {
         .toList();
   }
 
+  /// Whether [list] contains [value] as the same instant.
+  ///
+  /// `List.contains` delegates to `==`, and `DateTime.==` requires the UTC flag
+  /// to agree as well as the instant, so a UTC value never equals the same
+  /// moment expressed in local time. Membership is a statement about the moment,
+  /// not its representation, so the scan uses [DateTime.isAtSameMomentAs]. Null
+  /// members and non-[DateTime] members are tolerated and simply never match,
+  /// which keeps a partially filled UI row from throwing.
+  static bool _listContainsInstant(List<dynamic> list, DateTime value) {
+    for (final member in list) {
+      if (member is DateTime && member.isAtSameMomentAs(value)) return true;
+    }
+    return false;
+  }
+
   /// Whether [filterData] describes a concrete constraint worth encoding.
   ///
   /// This is the single statement of the wire-inclusion rule, kept deliberately
@@ -706,8 +721,12 @@ class FilterHelper {
         }
         final value = item[filter.id];
         if (filter.value == null || value == null) {
-          matches = false;
-          totalMatches++;
+          // Skip the entry entirely rather than counting it as a match. Counting
+          // it let a null-valued filter (or a null/missing row value) satisfy the
+          // match total without ever comparing anything, so unrelated rows slipped
+          // through. A skipped entry can never be satisfied, so the row is excluded
+          // — matching SQL, where `col IN (...)` and `col NOT IN (...)` are both
+          // unknown against a null column.
           continue;
         }
         switch (filter.type) {
@@ -720,16 +739,28 @@ class FilterHelper {
                   // Membership against the list, matching the SQL `IN` and the
                   // generic in-memory branch. `contains` stays a no-op because
                   // substring matching is meaningless for a [DateTime].
+                  // Comparison is by instant (`isAtSameMomentAs`), not `==`,
+                  // because `DateTime.==` also requires the UTC flag to agree:
+                  // `DateTime.utc(2026,1,1) == DateTime(2026,1,1)` is false in a
+                  // non-UTC zone even though both denote the same moment. The
+                  // sibling `greaterThanOrEqual`/`lessThanOrEqual` cases below
+                  // already compare instants, so membership must too.
                   compared = true;
                   if (filter.value is List &&
-                      (filter.value as List<dynamic>).contains(value)) {
+                      _listContainsInstant(
+                        filter.value as List<dynamic>,
+                        value,
+                      )) {
                     matches = true;
                   }
                   break;
                 case FilterOperator.whereNotIn:
                   compared = true;
                   if (filter.value is List &&
-                      !(filter.value as List<dynamic>).contains(value)) {
+                      !_listContainsInstant(
+                        filter.value as List<dynamic>,
+                        value,
+                      )) {
                     matches = true;
                   }
                   break;

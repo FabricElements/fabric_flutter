@@ -61,9 +61,11 @@
   as a multi-value operator with the same bulk-paste editor as `whereIn`,
   `FilterHelper.toSQL` emits `NOT IN (...)` for every dialect (`sql`,
   `bigQuery`, `openSearch`), and the in-memory `FilterHelper.filterJSON` path
-  keeps rows whose value is absent from the list. An empty list matches
-  nothing for `whereIn` and everything for `whereNotIn`, mirroring SQL
-  semantics. Labels are localized as `Not in` / `No en`.
+  keeps rows whose value is absent from the list. An empty list keeps the
+  operator's identity element in memory — `whereIn []` matches nothing and
+  `whereNotIn []` matches everything — while `toSQL` drops the predicate for
+  both operators, so an empty list constrains nothing there. Labels are
+  localized as `Not in` / `No en`.
 
 ### Dependencies
 
@@ -118,8 +120,17 @@
 * **Date-column `whereIn` / `whereNotIn` filtering now works in memory.** The
   in-memory date branch treated `whereIn` as an always-false comparison, so a
   date filter built with `whereIn` matched no rows. Both membership operators
-  now compare against the list the same way every other column type does,
-  keeping the SQL and in-memory paths consistent.
+  now test real list membership against the same instant: a UTC member matches
+  the equivalent local `DateTime` (and vice versa), and null or non-`DateTime`
+  members — such as the blank row the multi-value editor starts from — simply
+  never match instead of throwing.
+
+* **A null-valued filter entry no longer counts as a match.** The in-memory
+  `FilterHelper.filterJSON` path incremented its match counter when either the
+  filter value or the row value was null, so a row that was never actually
+  compared could satisfy the match total and be returned. Such an entry is now
+  skipped outright, which excludes the row — the same answer `col IN (...)`
+  and `col NOT IN (...)` give against a null column in SQL.
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
   resets, disposes, or supersedes the state that owns an in-flight
