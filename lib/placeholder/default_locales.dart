@@ -651,6 +651,7 @@ const Map<String, Map<String, String>> defaultLocales = {
     'es': 'Menor Que o Igual',
   },
   'label--where-in': {'en': 'In', 'es': 'En'},
+  'label--where-not-in': {'en': 'Not in', 'es': 'No en'},
   'label--value': {'en': 'Value', 'es': 'Valor'},
   'label--male': {'en': 'Male', 'es': 'Masculino'},
   'label--female': {'en': 'Female', 'es': 'Femenino'},

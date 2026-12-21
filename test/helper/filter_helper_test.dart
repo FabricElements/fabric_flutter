@@ -594,5 +594,437 @@ void main() {
       // Assert
       expect(decoded.map((e) => e.id), containsAll(['status', 'sort']));
     });
+
+    /// Parameterizes every `whereIn` / `whereNotIn` case so the two operators
+    /// are exercised through identical code paths and cannot drift apart.
+    ///
+    /// `whereIn` and `whereNotIn` share the same multi-value shape: a non-empty
+    /// list of values compared with `IN` / `NOT IN` in SQL and with list
+    /// containment in memory. Both are covered here so a change to one operator
+    /// that is not mirrored in the other fails this suite.
+    for (final entry in const <(String, FilterOperator, String, String)>[
+      ('whereIn', FilterOperator.whereIn, 'IN', 'in'),
+      ('whereNotIn', FilterOperator.whereNotIn, 'NOT IN', 'not in'),
+    ]) {
+      final (operatorName, operator, sqlToken, label) = entry;
+
+      group('$operatorName SQL generation', () {
+        test('toSQL should generate field $sqlToken (val1, val2) for a '
+            'string list', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: ['active', 'pending'],
+            ),
+          ];
+
+          // Act
+          final sql = FilterHelper.toSQL(table: 'users', filterData: filters);
+
+          // Assert
+          expect(sql, isNotNull);
+          expect(sql!, contains('status'));
+          expect(sql, contains(sqlToken));
+          expect(sql, contains('"active"'));
+          expect(sql, contains('"pending"'));
+        });
+
+        test('toSQL should handle int values without quotes', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'role_id',
+              type: InputDataType.int,
+              operator: operator,
+              value: [0, -1],
+            ),
+          ];
+
+          // Act
+          final sql = FilterHelper.toSQL(
+            table: 'accounts',
+            filterData: filters,
+          );
+
+          // Assert
+          expect(sql, isNotNull);
+          expect(sql, contains('role_id $sqlToken'));
+          expect(sql, contains('0'));
+          expect(sql, contains('-1'));
+        });
+
+        test('toSQL should render DateTime values as ISO strings', () {
+          // Arrange
+          final dt = DateTime.utc(2024, 6, 15);
+          final filters = [
+            FilterData(
+              id: 'created_date',
+              type: InputDataType.date,
+              operator: operator,
+              value: [dt],
+            ),
+          ];
+
+          // Act
+          final sql = FilterHelper.toSQL(table: 'events', filterData: filters);
+
+          // Assert
+          expect(sql, isNotNull);
+          expect(sql, contains(sqlToken));
+          expect(sql, contains('2024-06-15'));
+        });
+
+        test('toSQL should skip silently when the list is empty', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'x',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[],
+            ),
+          ];
+
+          // Act
+          final sql = FilterHelper.toSQL(table: 'items', filterData: filters);
+
+          // Assert — an empty list constrains nothing, so the query skeleton is
+          // returned without a WHERE clause.
+          expect(sql, isNotNull);
+          expect(sql, contains('select * from `items`'));
+        });
+
+        test('toSQL bigQuery wraps date values in DATE()', () {
+          // Arrange
+          final dt = DateTime.utc(2024, 3, 1);
+          final filters = [
+            FilterData(
+              id: 'ts',
+              type: InputDataType.date,
+              operator: operator,
+              value: [dt],
+            ),
+          ];
+
+          // Act
+          final sql = FilterHelper.toSQL(
+            table: 'logs',
+            filterData: filters,
+            sqlQueryType: SQLQueryType.bigQuery,
+          );
+
+          // Assert
+          expect(sql, isNotNull);
+          expect(sql, contains('DATE("2024-03-01")'));
+        });
+
+        test(
+          'toSQL openSearch keeps the $sqlToken token and quotes strings',
+          () {
+            // Arrange
+            final filters = [
+              FilterData(
+                id: 'tag',
+                type: InputDataType.text,
+                operator: operator,
+                value: ['spam', 'abuse'],
+              ),
+            ];
+
+            // Act
+            final sql = FilterHelper.toSQL(
+              table: 'posts',
+              filterData: filters,
+              sqlQueryType: SQLQueryType.openSearch,
+            );
+
+            // Assert
+            expect(sql, isNotNull);
+            expect(sql, contains(sqlToken));
+            // valueFromType wraps strings in double quotes for OpenSearch.
+            expect(sql, contains('"spam"'));
+            expect(sql, contains('"abuse"'));
+          },
+        );
+      });
+
+      group('$operatorName encoding / decoding', () {
+        test('encode should include a non-empty list', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'category',
+              type: InputDataType.string,
+              operator: operator,
+              value: ['draft', 'archived'],
+            ),
+          ];
+
+          // Act
+          final encoded = FilterHelper.encode(filters);
+
+          // Assert
+          expect(encoded, isNotNull);
+          expect(encoded!.isNotEmpty, isTrue);
+        });
+
+        test('decode should round-trip a string list value', () {
+          // Arrange
+          final originalFilters = [
+            FilterData(
+              id: 'lang',
+              type: InputDataType.string,
+              operator: operator,
+              value: ['en', 'es'],
+            ),
+          ];
+
+          // Act
+          final encoded = FilterHelper.encode(originalFilters);
+          final decoded = FilterHelper.decode(encoded!);
+
+          // Assert
+          expect(decoded, hasLength(1));
+          expect(decoded[0].operator, operator);
+          expect(decoded[0].value, containsAll(['en', 'es']));
+        });
+
+        test('encode should keep an empty list payload', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'x',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[],
+            ),
+          ];
+
+          // Act
+          final encoded = FilterHelper.encode(filters);
+
+          // Assert — _isEncodable rejects empty Strings but allows empty Lists.
+          expect(encoded, isNotNull);
+        });
+      });
+
+      group('FilterHelper.filter inclusion with $operatorName', () {
+        test('filter should include entries with a non-null value', () {
+          // Arrange — filter() excludes entries with a null operator; value
+          // nullity does not matter. One entry without an operator (excluded)
+          // and one with the operator + value (included).
+          final allFilters = [
+            FilterData(id: 'a', type: InputDataType.string),
+            FilterData(
+              id: 'b',
+              type: InputDataType.string,
+              operator: operator,
+              value: ['x'],
+            ),
+          ];
+
+          // Act
+          const strict = false;
+          final result = FilterHelper.filter(
+            filters: allFilters,
+            strict: strict,
+          );
+
+          // Assert
+          expect(result, hasLength(1));
+          expect(result[0].operator, operator);
+        });
+      });
+
+      group('FilterHelper.filterJSON in-memory $operatorName', () {
+        test('should filter string rows by list containment', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: ['banned', 'suspended'],
+            ),
+          ];
+          final data = [
+            {'status': 'active'},
+            {'status': 'banned'},
+            {'status': 'suspended'},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          final matched = result.map((e) => e['status']).toList();
+          if (operator == FilterOperator.whereIn) {
+            expect(matched, containsAll(<dynamic>['banned', 'suspended']));
+            expect(result, hasLength(2));
+          } else {
+            expect(matched, <dynamic>['active']);
+            expect(result, hasLength(1));
+          }
+        });
+
+        test('should apply the empty-list identity for the operator', () {
+          // Arrange — an empty set is the identity element of the operator:
+          // `IN ()` matches nothing, `NOT IN ()` excludes nothing.
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[],
+            ),
+          ];
+          final data = [
+            {'status': 'active'},
+            {'status': 'banned'},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          if (operator == FilterOperator.whereIn) {
+            expect(result, isEmpty);
+          } else {
+            expect(result, hasLength(2));
+          }
+        });
+
+        test('should filter numeric rows by list containment', () {
+          // Arrange
+          final filters = [
+            FilterData(
+              id: 'role_id',
+              type: InputDataType.int,
+              operator: operator,
+              value: [0, -1],
+            ),
+          ];
+          final data = [
+            {'role_id': 1},
+            {'role_id': 0},
+            {'role_id': -1},
+            {'role_id': 2},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          final matched = result.map((e) => e['role_id']).toList();
+          if (operator == FilterOperator.whereIn) {
+            expect(matched, containsAll(<dynamic>[0, -1]));
+            expect(result, hasLength(2));
+          } else {
+            expect(matched, containsAll(<dynamic>[1, 2]));
+            expect(result, hasLength(2));
+          }
+        });
+
+        test('should filter DateTime rows by list membership', () {
+          // Arrange — a date column must honour the same membership contract as
+          // every other type: `IN` keeps the listed instants, `NOT IN` drops
+          // them and keeps everything else.
+          final filters = [
+            FilterData(
+              id: 'created_at',
+              type: InputDataType.dateTime,
+              operator: operator,
+              value: [DateTime.utc(2026, 1, 1), DateTime.utc(2026, 1, 3)],
+            ),
+          ];
+          final data = [
+            {'created_at': DateTime.utc(2026, 1, 1)},
+            {'created_at': DateTime.utc(2026, 1, 2)},
+            {'created_at': DateTime.utc(2026, 1, 3)},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          final matched = result.map((e) => e['created_at']).toList();
+          if (operator == FilterOperator.whereIn) {
+            expect(matched, <dynamic>[
+              DateTime.utc(2026, 1, 1),
+              DateTime.utc(2026, 1, 3),
+            ]);
+          } else {
+            expect(matched, <dynamic>[DateTime.utc(2026, 1, 2)]);
+          }
+        });
+
+        test('should honour the list identity for DateTime rows', () {
+          // Arrange — `IN ()` keeps no date, `NOT IN ()` keeps every date.
+          final filters = [
+            FilterData(
+              id: 'created_at',
+              type: InputDataType.date,
+              operator: operator,
+              value: <dynamic>[],
+            ),
+          ];
+          final data = [
+            {'created_at': DateTime.utc(2026, 1, 1)},
+            {'created_at': DateTime.utc(2026, 1, 2)},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          if (operator == FilterOperator.whereIn) {
+            expect(result, isEmpty);
+          } else {
+            expect(result, hasLength(2));
+          }
+        });
+
+        test('should treat a malformed scalar date value as a non-match', () {
+          // Arrange — a scalar where a list is expected must not match anything
+          // (and must not throw) for either membership operator.
+          final filters = [
+            FilterData(
+              id: 'created_at',
+              type: InputDataType.date,
+              operator: operator,
+              value: DateTime.utc(2026, 1, 1),
+            ),
+          ];
+          final data = [
+            {'created_at': DateTime.utc(2026, 1, 1)},
+            {'created_at': DateTime.utc(2026, 1, 2)},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert — a non-list value cannot express membership, so the filter
+          // matches nothing rather than silently falling back to substring
+          // matching on the string form of a [DateTime].
+          expect(result, isEmpty);
+        });
+      });
+    }
+
+    group('FilterHelper.filter exclusion with a shell entry', () {
+      test('filter should exclude a shell entry that has no operator', () {
+        // Arrange — a filter shell created by the UI without a selected operator.
+        final allFilters = [FilterData(id: 'b', type: InputDataType.string)];
+
+        // Act
+        final result = FilterHelper.filter(filters: allFilters);
+
+        // Assert
+        expect(result, isEmpty);
+      });
+    });
   });
 }

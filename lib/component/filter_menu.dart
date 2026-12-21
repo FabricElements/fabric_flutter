@@ -28,6 +28,7 @@ final List<FilterOperator> _filterOperatorDatesOrNumbers = <FilterOperator>[
   FilterOperator.between,
   FilterOperator.any,
   FilterOperator.whereIn,
+  FilterOperator.whereNotIn,
 ]..sort((a, b) => a.name.compareTo(b.name));
 
 /// Operators offered for exact-match filters, pre-sorted by name.
@@ -39,6 +40,7 @@ final List<FilterOperator> _filterOperatorExact = <FilterOperator>[
   FilterOperator.notEqual,
   FilterOperator.any,
   FilterOperator.whereIn,
+  FilterOperator.whereNotIn,
 ]..sort((a, b) => a.name.compareTo(b.name));
 
 /// Shows editable controls for a single filter inside a popup surface.
@@ -100,9 +102,9 @@ class _FilterMenuOptionDataState extends State<FilterMenuOptionData> {
 
   /// Reads clipboard text and converts it into valid values for the current filter type.
   ///
-  /// This supports bulk entry for operators such as [FilterOperator.whereIn],
-  /// while ignoring empty or invalid items so pasted spreadsheet data does not
-  /// corrupt the in-progress filter state.
+  /// This supports bulk entry for operators such as [FilterOperator.whereIn] and
+  /// [FilterOperator.whereNotIn], while ignoring empty or invalid items so pasted
+  /// spreadsheet data does not corrupt the in-progress filter state.
   Future<List> pasteValues() async {
     final clipboardData = await Clipboard.getData('text/plain');
     if (clipboardData == null) return [];
@@ -268,7 +270,13 @@ class _FilterMenuOptionDataState extends State<FilterMenuOptionData> {
         break;
       case FilterOperator.between:
       case FilterOperator.whereIn:
-        List<dynamic> values = edit.value ?? [];
+      case FilterOperator.whereNotIn:
+        // Copy into a growable `List<dynamic>`: the caller may have supplied a
+        // typed list (e.g. `List<String>` from JSON), which would reject the
+        // `null` placeholder that the add-value button appends.
+        List<dynamic> values = edit.value is List
+            ? List<dynamic>.of(edit.value as List)
+            : <dynamic>[];
         if (edit.operator == FilterOperator.between) {
           values = List.generate(2, (index) {
             if (values.length > index) {
@@ -277,10 +285,13 @@ class _FilterMenuOptionDataState extends State<FilterMenuOptionData> {
             return null;
           });
         }
-        if (edit.operator == FilterOperator.whereIn) {
+        if (edit.operator == FilterOperator.whereIn ||
+            edit.operator == FilterOperator.whereNotIn) {
           values = values.isNotEmpty ? values : [];
         }
-        bool isMultiple = edit.operator == FilterOperator.whereIn;
+        bool isMultiple =
+            edit.operator == FilterOperator.whereIn ||
+            edit.operator == FilterOperator.whereNotIn;
         optionInput = Flex(
           direction: Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -622,6 +633,7 @@ class _FilterMenuOptionState extends State<FilterMenuOption> {
                 label += FormatData.formatDateShort().format(data.value[1]);
                 break;
               case FilterOperator.whereIn:
+              case FilterOperator.whereNotIn:
                 label += data.value
                     .map((e) => FormatData.formatDateShort().format(e))
                     .join(', ');
@@ -639,6 +651,7 @@ class _FilterMenuOptionState extends State<FilterMenuOption> {
                 label += data.value[1].format(context);
                 break;
               case FilterOperator.whereIn:
+              case FilterOperator.whereNotIn:
                 label += (data.value as List<dynamic>)
                     .map((e) => e.format())
                     .join(', ');
@@ -664,6 +677,7 @@ class _FilterMenuOptionState extends State<FilterMenuOption> {
                 label += data.value[1].toString();
                 break;
               case FilterOperator.whereIn:
+              case FilterOperator.whereNotIn:
                 label += (data.value as List<dynamic>)
                     .map((e) => e.toString())
                     .join(', ');
@@ -676,6 +690,7 @@ class _FilterMenuOptionState extends State<FilterMenuOption> {
           case InputDataType.enums:
             switch (data.operator) {
               case FilterOperator.whereIn:
+              case FilterOperator.whereNotIn:
                 label += (data.value as List<dynamic>)
                     .map((e) => enumData.localesFromEnum(e))
                     .join(', ');

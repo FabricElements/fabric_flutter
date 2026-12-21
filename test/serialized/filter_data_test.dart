@@ -20,6 +20,7 @@ void main() {
       expect(values, contains(FilterOperator.any));
       expect(values, contains(FilterOperator.sort));
       expect(values, contains(FilterOperator.whereIn));
+      expect(values, contains(FilterOperator.whereNotIn));
     });
   });
 
@@ -103,30 +104,27 @@ void main() {
         expect((filter.value as DateTime).day, 10);
       });
 
-      test(
-        'should convert between date strings into DateTime list for date + between',
-        () {
-          // Arrange
-          final json = <String, dynamic>{
-            'id': 'range',
-            'type': 'date',
-            'operator': 'between',
-            'value': ['2023-01-01T00:00:00.000Z', '2023-12-31T00:00:00.000Z'],
-          };
+      test('should convert between date strings into DateTime list for date + between', () {
+        // Arrange
+        final json = <String, dynamic>{
+          'id': 'range',
+          'type': 'date',
+          'operator': 'between',
+          'value': ['2023-01-01T00:00:00.000Z', '2023-12-31T00:00:00.000Z'],
+        };
 
-          // Act
-          final filter = FilterData.fromJson(json);
+        // Act
+        final filter = FilterData.fromJson(json);
 
-          // Assert
-          expect(filter.value, isA<List>());
-          final list = filter.value as List;
-          expect(list[0], isA<DateTime>());
-          expect((list[0] as DateTime).year, 2023);
-          expect((list[0] as DateTime).month, 1);
-          expect(list[1], isA<DateTime>());
-          expect((list[1] as DateTime).month, 12);
-        },
-      );
+        // Assert
+        expect(filter.value, isA<List>());
+        final list = filter.value as List;
+        expect(list[0], isA<DateTime>());
+        expect((list[0] as DateTime).year, 2023);
+        expect((list[0] as DateTime).month, 1);
+        expect(list[1], isA<DateTime>());
+        expect((list[1] as DateTime).month, 12);
+      });
 
       test('should leave string value as-is for string type', () {
         // Arrange
@@ -160,24 +158,21 @@ void main() {
         expect(filter.value, isTrue);
       });
 
-      test(
-        'should exclude label, enums, options, and onChange from JSON deserialization',
-        () {
-          // Arrange
-          final json = <String, dynamic>{
-            'id': 'x',
-            'label': 'Ignored',
-            'enums': ['a', 'b'],
-          };
+      test('should exclude label, enums, options, and onChange from JSON deserialization', () {
+        // Arrange
+        final json = <String, dynamic>{
+          'id': 'x',
+          'label': 'Ignored',
+          'enums': ['a', 'b'],
+        };
 
-          // Act
-          final filter = FilterData.fromJson(json);
+        // Act
+        final filter = FilterData.fromJson(json);
 
-          // Assert — those fields are excluded from JSON
-          expect(filter.label, 'Unknown'); // default, not from JSON
-          expect(filter.enums, isEmpty);
-        },
-      );
+        // Assert — those fields are excluded from JSON
+        expect(filter.label, 'Unknown'); // default, not from JSON
+        expect(filter.enums, isEmpty);
+      });
     });
 
     group('toJson', () {
@@ -325,6 +320,64 @@ void main() {
       );
     });
 
+    group('between date serialization regression', () {
+      test('should serialize a full between date range as ISO strings', () {
+        // Arrange
+        final filter = FilterData.fromJson(<String, dynamic>{
+          'id': 'created',
+          'type': 'date',
+          'operator': 'between',
+          'value': ['2024-01-01T00:00:00.000Z', '2024-02-01T00:00:00.000Z'],
+        });
+
+        // Act
+        final json = filter.toJson();
+
+        // Assert — the value is a List<DateTime?>; an unchecked List<DateTime>
+        // cast throws and silently degrades to a null value.
+        expect(json['value'], isA<List>());
+        final list = json['value'] as List;
+        expect(list, hasLength(2));
+        expect((list[0] as String).startsWith('2024-01-01'), isTrue);
+        expect((list[1] as String).startsWith('2024-02-01'), isTrue);
+      });
+
+      test('should preserve a null upper bound in a partial between range', () {
+        // Arrange
+        final filter = FilterData.fromJson(<String, dynamic>{
+          'id': 'created',
+          'type': 'date',
+          'operator': 'between',
+          'value': ['2024-01-01T00:00:00.000Z', null],
+        });
+
+        // Act
+        final json = filter.toJson();
+
+        // Assert — partial bounds must round-trip with the open end preserved.
+        expect(json['value'], isA<List>());
+        final list = json['value'] as List;
+        expect((list[0] as String).startsWith('2024-01-01'), isTrue);
+        expect(list[1], isNull);
+      });
+
+      test('should serialize a null between value as null, not throw', () {
+        // Arrange
+        final filter = FilterData(
+          id: 'created',
+          type: InputDataType.date,
+          operator: FilterOperator.between,
+          value: null,
+        );
+
+        // Act
+        final json = filter.toJson();
+
+        // Assert — a filter with no value selected must not crash serialization.
+        expect(json['value'], isNull);
+      });
+    });
+
     group('fromJson / toJson round-trip', () {
       test('should preserve string filter across a round-trip', () {
         // Arrange
@@ -379,6 +432,165 @@ void main() {
         expect(restored.operator, isNull);
       });
     });
+
+    /// Parameterizes the `whereIn` / `whereNotIn` serialization cases so both
+    /// operators are proven to round-trip through the same code paths.
+    ///
+    /// `whereIn` and `whereNotIn` carry the same multi-value payload, so every
+    /// assertion here is run once per operator. The enum's wire name is asserted
+    /// as well, so a rename or a missing `_$FilterOperatorEnumMap` entry is
+    /// caught rather than silently serializing to `null`.
+    for (final entry in const <(String, FilterOperator)>[
+      ('whereIn', FilterOperator.whereIn),
+      ('whereNotIn', FilterOperator.whereNotIn),
+    ]) {
+      final (operatorName, operator) = entry;
+
+      group('$operatorName serialization', () {
+        test('should deserialize the operator with string list values', () {
+          // Arrange
+          final json = <String, dynamic>{
+            'id': 'status',
+            'type': 'string',
+            'operator': operatorName,
+            'value': ['banned', 'suspended'],
+          };
+
+          // Act
+          final filter = FilterData.fromJson(json);
+
+          // Assert
+          expect(filter.operator, operator);
+          expect(filter.value, isA<List>());
+          expect(filter.value, containsAll(['banned', 'suspended']));
+          expect(filter.value, hasLength(2));
+        });
+
+        test('should convert date strings into a DateTime list', () {
+          // Arrange
+          final json = <String, dynamic>{
+            'id': 'created',
+            'type': 'date',
+            'operator': operatorName,
+            'value': ['2024-01-01T00:00:00.000Z', '2024-12-31T00:00:00.000Z'],
+          };
+
+          // Act
+          final filter = FilterData.fromJson(json);
+
+          // Assert
+          expect(filter.value, isA<List>());
+          final list = filter.value as List;
+          expect(list[0], isA<DateTime>());
+          expect((list[0] as DateTime).year, 2024);
+          expect((list[0] as DateTime).month, 1);
+          expect(list[1], isA<DateTime>());
+          expect((list[1] as DateTime).month, 12);
+        });
+
+        test('should serialize a string list as-is in toJson', () {
+          // Arrange
+          final filter = FilterData(
+            id: 'category',
+            type: InputDataType.string,
+            operator: operator,
+            value: ['temp', 'spam'],
+            index: 5,
+          );
+
+          // Act
+          final json = filter.toJson();
+
+          // Assert
+          expect(json['operator'], operatorName);
+          expect(json['value'], isA<List>());
+          expect(json['value'], containsAll(['temp', 'spam']));
+        });
+
+        test('should serialize a DateTime list as ISO 8601 strings', () {
+          // Arrange
+          final start = DateTime.utc(2024, 1, 1);
+          final end = DateTime.utc(2024, 6, 30);
+          final filter = FilterData(
+            id: 'range',
+            type: InputDataType.date,
+            operator: operator,
+            value: [start, end],
+          );
+
+          // Act
+          final json = filter.toJson();
+
+          // Assert
+          expect(json['value'], isA<List>());
+          final list = json['value'] as List;
+          expect((list[0] as String).startsWith('2024-01-01'), isTrue);
+          expect((list[1] as String).startsWith('2024-06-30'), isTrue);
+        });
+
+        test('should round-trip a date list through fromJson and toJson', () {
+          // Arrange: the deserialized value is a List<DateTime?>, the exact
+          // shape that must survive re-serialization.
+          final filter = FilterData.fromJson({
+            'id': 'range',
+            'type': 'date',
+            'operator': operatorName,
+            'value': ['2024-01-01T00:00:00.000Z', '2024-06-30T00:00:00.000Z'],
+          });
+
+          // Act
+          final json = filter.toJson();
+
+          // Assert
+          expect(json['value'], isA<List>());
+          final list = json['value'] as List;
+          expect(list, hasLength(2));
+          expect((list[0] as String).startsWith('2024-01-01'), isTrue);
+          expect((list[1] as String).startsWith('2024-06-30'), isTrue);
+        });
+
+        test('should round-trip int values', () {
+          // Arrange
+          final original = FilterData(
+            id: 'role',
+            type: InputDataType.int,
+            operator: operator,
+            value: [0, -1],
+            index: 7,
+          );
+
+          // Act
+          final restored = FilterData.fromJson(original.toJson());
+
+          // Assert
+          expect(restored.operator, operator);
+          expect(restored.value, isA<List>());
+          expect(restored.value, contains(-1));
+          expect(restored.value, contains(0));
+          expect(restored.index, 7);
+        });
+
+        test(
+          'should handle an empty list value without throwing on fromJson',
+          () {
+            // Arrange
+            final json = <String, dynamic>{
+              'id': 'x',
+              'type': 'string',
+              'operator': operatorName,
+              'value': <dynamic>[],
+            };
+
+            // Act
+            final filter = FilterData.fromJson(json);
+
+            // Assert
+            expect(filter.operator, operator);
+            expect(filter.value, isEmpty);
+          },
+        );
+      });
+    }
 
     group('clear', () {
       test('should reset index, operator, and value to defaults', () {

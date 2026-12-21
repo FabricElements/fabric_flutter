@@ -206,6 +206,9 @@ class FilterHelper {
       case FilterOperator.whereIn:
         operatorResult = 'IN';
         break;
+      case FilterOperator.whereNotIn:
+        operatorResult = 'NOT IN';
+        break;
     }
     return operatorResult;
   }
@@ -276,18 +279,36 @@ class FilterHelper {
           subQuery += '${filter.id} <= $value2';
           break;
         case FilterOperator.whereIn:
-          final values = filter.value as List<dynamic>;
-          if (values.isEmpty) break;
+          final inValues = filter.value as List<dynamic>;
+          if (inValues.isEmpty) break;
           subQuery +=
               '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
-          for (int i = 0; i < values.length; i++) {
-            final value = valueFromType(
+          for (int i = 0; i < inValues.length; i++) {
+            final inValue = valueFromType(
               sqlQueryType: sqlQueryType,
               dataType: filter.type,
-              value: values[i],
+              value: inValues[i],
             );
-            subQuery += '$value';
-            if (i < values.length - 1) {
+            subQuery += '$inValue';
+            if (i < inValues.length - 1) {
+              subQuery += ',';
+            }
+          }
+          subQuery += ')';
+          break;
+        case FilterOperator.whereNotIn:
+          final notInValues = filter.value as List<dynamic>;
+          if (notInValues.isEmpty) break;
+          subQuery +=
+              '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
+          for (int i = 0; i < notInValues.length; i++) {
+            final notInValue = valueFromType(
+              sqlQueryType: sqlQueryType,
+              dataType: filter.type,
+              value: notInValues[i],
+            );
+            subQuery += '$notInValue';
+            if (i < notInValues.length - 1) {
               subQuery += ',';
             }
           }
@@ -696,6 +717,22 @@ class FilterHelper {
             if (value is DateTime) {
               switch (filter.operator!) {
                 case FilterOperator.whereIn:
+                  // Membership against the list, matching the SQL `IN` and the
+                  // generic in-memory branch. `contains` stays a no-op because
+                  // substring matching is meaningless for a [DateTime].
+                  compared = true;
+                  if (filter.value is List &&
+                      (filter.value as List<dynamic>).contains(value)) {
+                    matches = true;
+                  }
+                  break;
+                case FilterOperator.whereNotIn:
+                  compared = true;
+                  if (filter.value is List &&
+                      !(filter.value as List<dynamic>).contains(value)) {
+                    matches = true;
+                  }
+                  break;
                 case FilterOperator.contains:
                   compared = true;
                   matches = false;
@@ -773,7 +810,22 @@ class FilterHelper {
               if (value <= filter.value) matches = true;
               break;
             case FilterOperator.whereIn:
-              if (value.toString().contains(filter.value)) {
+              // A list value is membership; a scalar keeps the historical
+              // substring match so existing callers are unaffected.
+              if (filter.value is List) {
+                if ((filter.value as List<dynamic>).contains(value)) {
+                  matches = true;
+                }
+              } else if (value.toString().contains(filter.value)) {
+                matches = true;
+              }
+              break;
+            case FilterOperator.whereNotIn:
+              // Negated membership, mirroring the `whereIn` list branch. A
+              // non-list value is malformed for this operator and matches
+              // nothing rather than throwing.
+              if (filter.value is List &&
+                  !(filter.value as List<dynamic>).contains(value)) {
                 matches = true;
               }
               break;

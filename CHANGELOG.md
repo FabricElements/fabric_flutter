@@ -54,6 +54,17 @@
   the previous rendering, and the parameter is ignored by every other input
   type.
 
+* **`FilterOperator.whereNotIn` for filter-driven queries.** Filters can now
+  express exclusion with `whereNotIn`, the complement of the existing
+  `whereIn`. It is supported end to end: `FilterData` serializes a list value
+  (dates as ISO 8601 strings) and deserializes it back, `FilterMenu` offers it
+  as a multi-value operator with the same bulk-paste editor as `whereIn`,
+  `FilterHelper.toSQL` emits `NOT IN (...)` for every dialect (`sql`,
+  `bigQuery`, `openSearch`), and the in-memory `FilterHelper.filterJSON` path
+  keeps rows whose value is absent from the list. An empty list matches
+  nothing for `whereIn` and everything for `whereNotIn`, mirroring SQL
+  semantics. Labels are localized as `Not in` / `No en`.
+
 ### Dependencies
 
 * **Flutter toolchain upgraded to 3.50.3 and the Dart SDK minimum raised to `^3.14.3`.** `environment.flutter` is now `>=3.50.3`, `environment.sdk` `^3.14.3`, and the CI pin, README, `CONTRIBUTING.md` and the agent-facing docs all target 3.50.3 / Dart 3.14.3.
@@ -95,6 +106,20 @@
   **zero issues**.
 
 ### Fixed
+
+* **Date filters no longer silently drop their serialized value.** A date-based
+  `FilterData` whose operator is `whereIn` or `whereNotIn` serialized to
+  `value: null` instead of its ISO 8601 list, so the value was lost on
+  `toJson` / `fromJson` round-trips and any query built from it matched
+  nothing. The list is now serialized correctly. `between` ranges keep their
+  existing null/partial-bound behaviour: a null endpoint stays null, and a
+  fully-null range still serializes as `null` rather than an empty list.
+
+* **Date-column `whereIn` / `whereNotIn` filtering now works in memory.** The
+  in-memory date branch treated `whereIn` as an always-false comparison, so a
+  date filter built with `whereIn` matched no rows. Both membership operators
+  now compare against the list the same way every other column type does,
+  keeping the SQL and in-memory paths consistent.
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
   resets, disposes, or supersedes the state that owns an in-flight
