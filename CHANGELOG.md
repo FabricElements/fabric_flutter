@@ -54,6 +54,19 @@
   the previous rendering, and the parameter is ignored by every other input
   type.
 
+* **`FilterOperator.whereNotIn` for filter-driven queries.** Filters can now
+  express exclusion with `whereNotIn`, the complement of the existing
+  `whereIn`. It is supported end to end: `FilterData` serializes a list value
+  (dates as ISO 8601 strings) and deserializes it back, `FilterMenu` offers it
+  as a multi-value operator with the same bulk-paste editor as `whereIn`,
+  `FilterHelper.toSQL` emits `NOT IN (...)` for every dialect (`sql`,
+  `bigQuery`, `openSearch`), and the in-memory `FilterHelper.filterJSON` path
+  keeps rows whose value is absent from the list. An empty list — and a list
+  holding only the blank rows the multi-value editor starts from — constrains
+  nothing: `toSQL` drops the predicate for both operators and the in-memory path
+  keeps every row, so the two paths agree. Labels are localized as `Not in` /
+  `No en`.
+
 ### Dependencies
 
 * **Flutter toolchain upgraded to 3.50.3 and the Dart SDK minimum raised to `^3.14.3`.** `environment.flutter` is now `>=3.50.3`, `environment.sdk` `^3.14.3`, and the CI pin, README, `CONTRIBUTING.md` and the agent-facing docs all target 3.50.3 / Dart 3.14.3.
@@ -95,6 +108,56 @@
   **zero issues**.
 
 ### Fixed
+
+* **Date filters no longer silently drop their serialized value.** A date-based
+  `FilterData` whose operator is `whereIn` or `whereNotIn` serialized to
+  `value: null` instead of its ISO 8601 list, so the value was lost on
+  `toJson` / `fromJson` round-trips and any query built from it matched
+  nothing. The list is now serialized correctly. `between` ranges keep their
+  existing null/partial-bound behaviour: a null endpoint stays null, and a
+  fully-null range still serializes as `null` rather than an empty list.
+
+* **Date-column `whereIn` / `whereNotIn` filtering now works in memory.** The
+  in-memory date branch treated `whereIn` as an always-false comparison, so a
+  date filter built with `whereIn` matched no rows. Both membership operators
+  now test real list membership against the same instant: a UTC member matches
+  the equivalent local `DateTime` (and vice versa), and null or non-`DateTime`
+  members — such as the blank row the multi-value editor starts from — simply
+  never match instead of throwing.
+
+* **Membership filters agree with SQL on rows that have no value.** The
+  in-memory `FilterHelper.filterJSON` path treated a null filter value or a null
+  row value as a satisfied entry, so a row that was never actually compared
+  could be returned. For `whereIn` / `whereNotIn` with a real list value, a row
+  whose column is null or missing is now excluded for both operators — the
+  answer `col IN (...)` and `col NOT IN (...)` give against a null column in
+  SQL. The correction is deliberately scoped to membership filters with at
+  least one real member; a null-valued filter shell, a list with no real
+  members, and every other operator keep their previous behaviour, so an
+  unfinished filter still shows the unfiltered dataset rather than hiding it.
+
+* **Blank list rows no longer reach the SQL literal builder.** The multi-value
+  editor starts each new row blank, so a `whereIn` / `whereNotIn` list
+  routinely contains `null` placeholders. `toSQL` passed them straight to the
+  literal builder, which threw for a date column and rendered the string
+  `null` for others. Placeholders are now discarded before rendering, in
+  `toSQL` and in the in-memory path alike: a list left with no real members
+  drops the predicate exactly as an empty list does, and a mixed list renders
+  only its real members.
+
+* **A malformed `whereIn` / `whereNotIn` value can no longer widen a query.**
+  `toSQL` treated any non-list membership value as an empty one and dropped the
+  predicate, so a scalar where a list belongs — a shape the shared filter
+  contract rejects — produced an unfiltered `select * from <table>` while the
+  caller believed a constraint was applied. A non-null non-list value is now
+  reported with an `ArgumentError` for both operators and in every dialect, and
+  `toSQLEncoded` propagates it rather than hiding it behind the payload. A
+  null-valued filter shell is unaffected: it is an unfinished row that
+  describes no constraint, so it still drops the predicate instead of
+  throwing. `FilterData` no longer collapses a malformed scalar date value to
+  `[]` on `toJson` either, which previously turned a malformed filter into a
+  cleared one on the wire; the scalar keeps its ISO 8601 form, and a null value
+  still serializes as `null`.
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
   resets, disposes, or supersedes the state that owns an in-flight

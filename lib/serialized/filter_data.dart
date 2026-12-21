@@ -46,6 +46,9 @@ enum FilterOperator {
 
   /// Matches values that exist in a provided collection.
   whereIn,
+
+  /// Matches values that do not exist in a provided collection.
+  whereNotIn,
 }
 
 /// Enumerates the supported sort directions.
@@ -144,10 +147,19 @@ class FilterData {
           case InputDataType.dateTime:
           case InputDataType.timestamp:
             if (operator == FilterOperator.between) {
-              finalValue = [
-                (value[0] as DateTime?)?.toIso8601String(),
-                (value[1] as DateTime?)?.toIso8601String(),
-              ];
+              finalValue = value != null && value is List
+                  ? [
+                      (value[0] as DateTime?)?.toIso8601String(),
+                      (value[1] as DateTime?)?.toIso8601String(),
+                    ]
+                  : null;
+            } else if (operator == FilterOperator.whereIn ||
+                operator == FilterOperator.whereNotIn) {
+              finalValue = value is List
+                  ? value
+                        .map((e) => (e as DateTime?)?.toIso8601String())
+                        .toList()
+                  : (value as DateTime?)?.toIso8601String();
             } else {
               finalValue = (value as DateTime?)?.toIso8601String();
             }
@@ -165,6 +177,7 @@ class FilterData {
             switch (operator) {
               case FilterOperator.between:
               case FilterOperator.whereIn:
+              case FilterOperator.whereNotIn:
                 finalValue = value != null && value.isNotEmpty ? value : [];
                 break;
               default:
@@ -176,6 +189,7 @@ class FilterData {
               switch (operator) {
                 case FilterOperator.between:
                 case FilterOperator.whereIn:
+                case FilterOperator.whereNotIn:
                   finalValue = (value as List<dynamic>)
                       .map((e) => EnumData.describe(e))
                       .toList();
@@ -222,6 +236,7 @@ class FilterData {
         switch (base.operator) {
           case FilterOperator.between:
           case FilterOperator.whereIn:
+          case FilterOperator.whereNotIn:
             finalValue = (baseValue as List<dynamic>)
                 .map((e) => Utils.dateTimeFromJson(e))
                 .toList();

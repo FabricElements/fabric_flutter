@@ -37,6 +37,7 @@ const _$FilterOperatorEnumMap = {
   FilterOperator.any: 'any',
   FilterOperator.sort: 'sort',
   FilterOperator.whereIn: 'whereIn',
+  FilterOperator.whereNotIn: 'whereNotIn',
 };
 
 const _$InputDataTypeEnumMap = {

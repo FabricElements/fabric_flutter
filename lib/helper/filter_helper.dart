@@ -206,6 +206,9 @@ class FilterHelper {
       case FilterOperator.whereIn:
         operatorResult = 'IN';
         break;
+      case FilterOperator.whereNotIn:
+        operatorResult = 'NOT IN';
+        break;
     }
     return operatorResult;
   }
@@ -276,18 +279,37 @@ class FilterHelper {
           subQuery += '${filter.id} <= $value2';
           break;
         case FilterOperator.whereIn:
-          final values = filter.value as List<dynamic>;
-          if (values.isEmpty) break;
+          final inValues = _membershipValuesStrict(filter) ?? const <dynamic>[];
+          if (inValues.isEmpty) break;
           subQuery +=
               '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
-          for (int i = 0; i < values.length; i++) {
-            final value = valueFromType(
+          for (int i = 0; i < inValues.length; i++) {
+            final inValue = valueFromType(
               sqlQueryType: sqlQueryType,
               dataType: filter.type,
-              value: values[i],
+              value: inValues[i],
             );
-            subQuery += '$value';
-            if (i < values.length - 1) {
+            subQuery += '$inValue';
+            if (i < inValues.length - 1) {
+              subQuery += ',';
+            }
+          }
+          subQuery += ')';
+          break;
+        case FilterOperator.whereNotIn:
+          final notInValues =
+              _membershipValuesStrict(filter) ?? const <dynamic>[];
+          if (notInValues.isEmpty) break;
+          subQuery +=
+              '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
+          for (int i = 0; i < notInValues.length; i++) {
+            final notInValue = valueFromType(
+              sqlQueryType: sqlQueryType,
+              dataType: filter.type,
+              value: notInValues[i],
+            );
+            subQuery += '$notInValue';
+            if (i < notInValues.length - 1) {
               subQuery += ',';
             }
           }
@@ -437,6 +459,95 @@ class FilterHelper {
     return filters
         .map((e) => FilterData.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Whether [list] contains [value] as the same instant.
+  ///
+  /// `List.contains` delegates to `==`, and `DateTime.==` requires the UTC flag
+  /// to agree as well as the instant, so a UTC value never equals the same
+  /// moment expressed in local time. Membership is a statement about the moment,
+  /// not its representation, so the scan uses [DateTime.isAtSameMomentAs]. Null
+  /// members and non-[DateTime] members are tolerated and simply never match,
+  /// which keeps a partially filled UI row from throwing.
+  static bool _listContainsInstant(List<dynamic> list, DateTime value) {
+    for (final member in list) {
+      if (member is DateTime && member.isAtSameMomentAs(value)) return true;
+    }
+    return false;
+  }
+
+  /// Whether [operator] is one of the two list-membership operators.
+  ///
+  /// Kept as a named predicate because several places need the same test and a
+  /// drifted copy would silently split the operators' behaviour.
+  static bool _isMembershipOperator(FilterOperator? operator) {
+    return operator == FilterOperator.whereIn ||
+        operator == FilterOperator.whereNotIn;
+  }
+
+  /// The non-null members of a membership [filter]'s list value.
+  ///
+  /// The multi-value editor seeds a row with a `null` placeholder, so a null
+  /// member is a routine intermediate state rather than a value the user meant
+  /// to constrain by. Such placeholders carry no comparison and must never reach
+  /// [valueFromType] — for a date column it would throw, and for a string column
+  /// it would render the literal `null`. Dropping them here means a list that is
+  /// empty once the placeholders are removed behaves exactly like an empty list:
+  /// it constrains nothing.
+  ///
+  /// Returns `null` when [filter] is not a membership filter or its value is not
+  /// a list at all — a genuinely malformed shape that cannot express membership.
+  /// An empty list is returned as `[]`, which is distinct: it is a well-formed
+  /// list that happens to constrain nothing.
+  static List<dynamic>? _membershipValues(FilterData filter) {
+    if (!_isMembershipOperator(filter.operator)) return null;
+    final value = filter.value;
+    if (value is! List) return null;
+    return value.where((member) => member != null).toList();
+  }
+
+  /// The real members of a membership [filter], rejecting a malformed value.
+  ///
+  /// A membership operator is defined over a list, so a non-null value that is
+  /// not a list is a malformed filter rather than an empty one. Dropping the
+  /// predicate for such a value would silently widen the query to the whole
+  /// table while the caller believes a constraint was applied, so the malformed
+  /// shape is reported instead — matching the strict list cast this method
+  /// replaced and the shared filter contract, which rejects a scalar operand
+  /// for `whereIn` / `whereNotIn`.
+  ///
+  /// A null value is *not* malformed: it is an unfinished filter shell, a
+  /// normal intermediate UI state that describes no constraint at all. It is
+  /// returned as `null` so callers can omit the predicate, and every operator
+  /// other than the two membership operators is returned as `null` unchanged.
+  ///
+  /// Use this where a malformed filter must not pass silently — SQL generation
+  /// in particular, where omission broadens the query. [filterJSON] deliberately
+  /// keeps using [_membershipValues], so an in-memory pass never throws.
+  static List<dynamic>? _membershipValuesStrict(FilterData filter) {
+    final value = filter.value;
+    if (_isMembershipOperator(filter.operator) &&
+        value != null &&
+        value is! List) {
+      throw ArgumentError.value(
+        value,
+        'filter.value',
+        '${filter.operator} requires a list value',
+      );
+    }
+    return _membershipValues(filter);
+  }
+
+  /// Whether [filter] is a membership filter with at least one real member.
+  ///
+  /// This gates the null/missing *row* value correction in [filterJSON]. SQL
+  /// evaluates `col IN (...)` and `col NOT IN (...)` to unknown when `col` is
+  /// null, so such a row is not returned for either operator. The correction is
+  /// deliberately scoped to this case: a null-valued filter shell, a list with
+  /// no real members, and every unrelated operator keep their historical
+  /// behaviour.
+  static bool _isMembershipWithValues(FilterData filter) {
+    return _membershipValues(filter)?.isNotEmpty ?? false;
   }
 
   /// Whether [filterData] describes a concrete constraint worth encoding.
@@ -685,6 +796,20 @@ class FilterHelper {
         }
         final value = item[filter.id];
         if (filter.value == null || value == null) {
+          // A membership filter is the one case where a null row value is a
+          // decisive answer rather than an absent one: SQL evaluates
+          // `col IN (...)` and `col NOT IN (...)` to unknown against a null
+          // column, so the row is returned for neither operator. Skip the entry
+          // (excluding the row) only when there is a real list to compare
+          // against; a null-valued shell or an empty/all-placeholder list
+          // constrains nothing and must leave the row alone.
+          //
+          // Every other operator keeps its historical behaviour: a null-valued
+          // filter entry or a null row value cannot satisfy the entry, but it
+          // still counts toward the match total, exactly as it always has.
+          if (value == null && _isMembershipWithValues(filter)) {
+            continue;
+          }
           matches = false;
           totalMatches++;
           continue;
@@ -696,6 +821,41 @@ class FilterHelper {
             if (value is DateTime) {
               switch (filter.operator!) {
                 case FilterOperator.whereIn:
+                  // Membership against the list, matching the SQL `IN` and the
+                  // generic in-memory branch. `contains` stays a no-op because
+                  // substring matching is meaningless for a [DateTime].
+                  // Comparison is by instant (`isAtSameMomentAs`), not `==`,
+                  // because `DateTime.==` also requires the UTC flag to agree:
+                  // `DateTime.utc(2026,1,1) == DateTime(2026,1,1)` is false in a
+                  // non-UTC zone even though both denote the same moment. The
+                  // sibling `greaterThanOrEqual`/`lessThanOrEqual` cases below
+                  // already compare instants, so membership must too.
+                  //
+                  // A list with no real members constrains nothing, exactly as
+                  // an empty list does in `toSQL` (where the predicate is
+                  // dropped). Counting the entry as satisfied keeps the row,
+                  // which is what "no constraint" means.
+                  compared = true;
+                  final inMembers = _membershipValues(filter);
+                  if (inMembers == null) {
+                    matches = false;
+                  } else if (inMembers.isEmpty) {
+                    matches = true;
+                  } else if (_listContainsInstant(inMembers, value)) {
+                    matches = true;
+                  }
+                  break;
+                case FilterOperator.whereNotIn:
+                  compared = true;
+                  final notInMembers = _membershipValues(filter);
+                  if (notInMembers == null) {
+                    matches = false;
+                  } else if (notInMembers.isEmpty) {
+                    matches = true;
+                  } else if (!_listContainsInstant(notInMembers, value)) {
+                    matches = true;
+                  }
+                  break;
                 case FilterOperator.contains:
                   compared = true;
                   matches = false;
@@ -773,8 +933,29 @@ class FilterHelper {
               if (value <= filter.value) matches = true;
               break;
             case FilterOperator.whereIn:
-              if (value.toString().contains(filter.value)) {
+              // A list value is membership; a scalar keeps the historical
+              // substring match so existing callers are unaffected. A list with
+              // no real members (empty, or only the editor's blank
+              // placeholders) constrains nothing, matching `toSQL` dropping the
+              // predicate for the same input.
+              final inMembers = _membershipValues(filter);
+              if (inMembers == null) {
+                if (value.toString().contains(filter.value)) {
+                  matches = true;
+                }
+              } else if (inMembers.isEmpty || inMembers.contains(value)) {
                 matches = true;
+              }
+              break;
+            case FilterOperator.whereNotIn:
+              // Negated membership, mirroring the `whereIn` list branch. A
+              // non-list value is malformed for this operator and matches
+              // nothing rather than throwing.
+              final notInMembers = _membershipValues(filter);
+              if (notInMembers != null) {
+                if (notInMembers.isEmpty || !notInMembers.contains(value)) {
+                  matches = true;
+                }
               }
               break;
             case FilterOperator.any:
