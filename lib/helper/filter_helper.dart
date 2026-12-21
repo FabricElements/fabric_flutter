@@ -279,7 +279,7 @@ class FilterHelper {
           subQuery += '${filter.id} <= $value2';
           break;
         case FilterOperator.whereIn:
-          final inValues = filter.value as List<dynamic>;
+          final inValues = _membershipValues(filter) ?? const <dynamic>[];
           if (inValues.isEmpty) break;
           subQuery +=
               '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
@@ -297,7 +297,7 @@ class FilterHelper {
           subQuery += ')';
           break;
         case FilterOperator.whereNotIn:
-          final notInValues = filter.value as List<dynamic>;
+          final notInValues = _membershipValues(filter) ?? const <dynamic>[];
           if (notInValues.isEmpty) break;
           subQuery +=
               '${filter.id} ${_sqlOperator(operator: filter.operator!, sqlQueryType: sqlQueryType)} (';
@@ -473,6 +473,48 @@ class FilterHelper {
       if (member is DateTime && member.isAtSameMomentAs(value)) return true;
     }
     return false;
+  }
+
+  /// Whether [operator] is one of the two list-membership operators.
+  ///
+  /// Kept as a named predicate because several places need the same test and a
+  /// drifted copy would silently split the operators' behaviour.
+  static bool _isMembershipOperator(FilterOperator? operator) {
+    return operator == FilterOperator.whereIn ||
+        operator == FilterOperator.whereNotIn;
+  }
+
+  /// The non-null members of a membership [filter]'s list value.
+  ///
+  /// The multi-value editor seeds a row with a `null` placeholder, so a null
+  /// member is a routine intermediate state rather than a value the user meant
+  /// to constrain by. Such placeholders carry no comparison and must never reach
+  /// [valueFromType] — for a date column it would throw, and for a string column
+  /// it would render the literal `null`. Dropping them here means a list that is
+  /// empty once the placeholders are removed behaves exactly like an empty list:
+  /// it constrains nothing.
+  ///
+  /// Returns `null` when [filter] is not a membership filter or its value is not
+  /// a list at all — a genuinely malformed shape that cannot express membership.
+  /// An empty list is returned as `[]`, which is distinct: it is a well-formed
+  /// list that happens to constrain nothing.
+  static List<dynamic>? _membershipValues(FilterData filter) {
+    if (!_isMembershipOperator(filter.operator)) return null;
+    final value = filter.value;
+    if (value is! List) return null;
+    return value.where((member) => member != null).toList();
+  }
+
+  /// Whether [filter] is a membership filter with at least one real member.
+  ///
+  /// This gates the null/missing *row* value correction in [filterJSON]. SQL
+  /// evaluates `col IN (...)` and `col NOT IN (...)` to unknown when `col` is
+  /// null, so such a row is not returned for either operator. The correction is
+  /// deliberately scoped to this case: a null-valued filter shell, a list with
+  /// no real members, and every unrelated operator keep their historical
+  /// behaviour.
+  static bool _isMembershipWithValues(FilterData filter) {
+    return _membershipValues(filter)?.isNotEmpty ?? false;
   }
 
   /// Whether [filterData] describes a concrete constraint worth encoding.
@@ -721,12 +763,22 @@ class FilterHelper {
         }
         final value = item[filter.id];
         if (filter.value == null || value == null) {
-          // Skip the entry entirely rather than counting it as a match. Counting
-          // it let a null-valued filter (or a null/missing row value) satisfy the
-          // match total without ever comparing anything, so unrelated rows slipped
-          // through. A skipped entry can never be satisfied, so the row is excluded
-          // — matching SQL, where `col IN (...)` and `col NOT IN (...)` are both
-          // unknown against a null column.
+          // A membership filter is the one case where a null row value is a
+          // decisive answer rather than an absent one: SQL evaluates
+          // `col IN (...)` and `col NOT IN (...)` to unknown against a null
+          // column, so the row is returned for neither operator. Skip the entry
+          // (excluding the row) only when there is a real list to compare
+          // against; a null-valued shell or an empty/all-placeholder list
+          // constrains nothing and must leave the row alone.
+          //
+          // Every other operator keeps its historical behaviour: a null-valued
+          // filter entry or a null row value cannot satisfy the entry, but it
+          // still counts toward the match total, exactly as it always has.
+          if (value == null && _isMembershipWithValues(filter)) {
+            continue;
+          }
+          matches = false;
+          totalMatches++;
           continue;
         }
         switch (filter.type) {
@@ -745,22 +797,29 @@ class FilterHelper {
                   // non-UTC zone even though both denote the same moment. The
                   // sibling `greaterThanOrEqual`/`lessThanOrEqual` cases below
                   // already compare instants, so membership must too.
+                  //
+                  // A list with no real members constrains nothing, exactly as
+                  // an empty list does in `toSQL` (where the predicate is
+                  // dropped). Counting the entry as satisfied keeps the row,
+                  // which is what "no constraint" means.
                   compared = true;
-                  if (filter.value is List &&
-                      _listContainsInstant(
-                        filter.value as List<dynamic>,
-                        value,
-                      )) {
+                  final inMembers = _membershipValues(filter);
+                  if (inMembers == null) {
+                    matches = false;
+                  } else if (inMembers.isEmpty) {
+                    matches = true;
+                  } else if (_listContainsInstant(inMembers, value)) {
                     matches = true;
                   }
                   break;
                 case FilterOperator.whereNotIn:
                   compared = true;
-                  if (filter.value is List &&
-                      !_listContainsInstant(
-                        filter.value as List<dynamic>,
-                        value,
-                      )) {
+                  final notInMembers = _membershipValues(filter);
+                  if (notInMembers == null) {
+                    matches = false;
+                  } else if (notInMembers.isEmpty) {
+                    matches = true;
+                  } else if (!_listContainsInstant(notInMembers, value)) {
                     matches = true;
                   }
                   break;
@@ -842,12 +901,16 @@ class FilterHelper {
               break;
             case FilterOperator.whereIn:
               // A list value is membership; a scalar keeps the historical
-              // substring match so existing callers are unaffected.
-              if (filter.value is List) {
-                if ((filter.value as List<dynamic>).contains(value)) {
+              // substring match so existing callers are unaffected. A list with
+              // no real members (empty, or only the editor's blank
+              // placeholders) constrains nothing, matching `toSQL` dropping the
+              // predicate for the same input.
+              final inMembers = _membershipValues(filter);
+              if (inMembers == null) {
+                if (value.toString().contains(filter.value)) {
                   matches = true;
                 }
-              } else if (value.toString().contains(filter.value)) {
+              } else if (inMembers.isEmpty || inMembers.contains(value)) {
                 matches = true;
               }
               break;
@@ -855,9 +918,11 @@ class FilterHelper {
               // Negated membership, mirroring the `whereIn` list branch. A
               // non-list value is malformed for this operator and matches
               // nothing rather than throwing.
-              if (filter.value is List &&
-                  !(filter.value as List<dynamic>).contains(value)) {
-                matches = true;
+              final notInMembers = _membershipValues(filter);
+              if (notInMembers != null) {
+                if (notInMembers.isEmpty || !notInMembers.contains(value)) {
+                  matches = true;
+                }
               }
               break;
             case FilterOperator.any:

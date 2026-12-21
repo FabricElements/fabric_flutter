@@ -61,11 +61,11 @@
   as a multi-value operator with the same bulk-paste editor as `whereIn`,
   `FilterHelper.toSQL` emits `NOT IN (...)` for every dialect (`sql`,
   `bigQuery`, `openSearch`), and the in-memory `FilterHelper.filterJSON` path
-  keeps rows whose value is absent from the list. An empty list keeps the
-  operator's identity element in memory — `whereIn []` matches nothing and
-  `whereNotIn []` matches everything — while `toSQL` drops the predicate for
-  both operators, so an empty list constrains nothing there. Labels are
-  localized as `Not in` / `No en`.
+  keeps rows whose value is absent from the list. An empty list — and a list
+  holding only the blank rows the multi-value editor starts from — constrains
+  nothing: `toSQL` drops the predicate for both operators and the in-memory path
+  keeps every row, so the two paths agree. Labels are localized as `Not in` /
+  `No en`.
 
 ### Dependencies
 
@@ -125,12 +125,25 @@
   members — such as the blank row the multi-value editor starts from — simply
   never match instead of throwing.
 
-* **A null-valued filter entry no longer counts as a match.** The in-memory
-  `FilterHelper.filterJSON` path incremented its match counter when either the
-  filter value or the row value was null, so a row that was never actually
-  compared could satisfy the match total and be returned. Such an entry is now
-  skipped outright, which excludes the row — the same answer `col IN (...)`
-  and `col NOT IN (...)` give against a null column in SQL.
+* **Membership filters agree with SQL on rows that have no value.** The
+  in-memory `FilterHelper.filterJSON` path treated a null filter value or a null
+  row value as a satisfied entry, so a row that was never actually compared
+  could be returned. For `whereIn` / `whereNotIn` with a real list value, a row
+  whose column is null or missing is now excluded for both operators — the
+  answer `col IN (...)` and `col NOT IN (...)` give against a null column in
+  SQL. The correction is deliberately scoped to membership filters with at
+  least one real member; a null-valued filter shell, a list with no real
+  members, and every other operator keep their previous behaviour, so an
+  unfinished filter still shows the unfiltered dataset rather than hiding it.
+
+* **Blank list rows no longer reach the SQL literal builder.** The multi-value
+  editor starts each new row blank, so a `whereIn` / `whereNotIn` list
+  routinely contains `null` placeholders. `toSQL` passed them straight to the
+  literal builder, which threw for a date column and rendered the string
+  `null` for others. Placeholders are now discarded before rendering, in
+  `toSQL` and in the in-memory path alike: a list left with no real members
+  drops the predicate exactly as an empty list does, and a mixed list renders
+  only its real members.
 
 * **Requests abandoned on purpose no longer surface as errors.** Leaving a view
   resets, disposes, or supersedes the state that owns an in-flight

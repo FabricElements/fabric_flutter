@@ -730,6 +730,67 @@ void main() {
           }
         });
 
+        test('toSQL should drop the predicate for an all-placeholder list', () {
+          // Arrange — the multi-value editor seeds a blank row, so an all-null
+          // list is a routine intermediate state. Once the placeholders are
+          // discarded there is no member left to render, so the predicate is
+          // dropped exactly as for an empty list rather than emitting
+          // `IN (null)`.
+          final filters = [
+            FilterData(
+              id: 'x',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[null, null],
+            ),
+          ];
+
+          // Act
+          final results = {
+            for (final dialect in SQLQueryType.values)
+              dialect: FilterHelper.toSQL(
+                table: 'items',
+                filterData: filters,
+                sqlQueryType: dialect,
+              ),
+          };
+
+          // Assert
+          for (final sql in results.values) {
+            expect(sql, isNotNull);
+            expect(sql, isNot(contains(sqlToken)));
+            expect(sql, isNot(contains('null')));
+            expect(sql, contains('select * from `items`'));
+          }
+        });
+
+        test('toSQL should discard null placeholders from a date list', () {
+          // Arrange — a null placeholder reaching the date literal builder would
+          // throw, so a partially filled date row must not reach it at all. The
+          // surviving instant alone decides the rendered predicate.
+          final dt = DateTime.utc(2024, 3, 1);
+          final filters = [
+            FilterData(
+              id: 'ts',
+              type: InputDataType.date,
+              operator: operator,
+              value: <dynamic>[null, dt],
+            ),
+          ];
+
+          // Act
+          final sql = FilterHelper.toSQL(
+            table: 'logs',
+            filterData: filters,
+            sqlQueryType: SQLQueryType.sql,
+          );
+
+          // Assert
+          expect(sql, isNotNull);
+          expect(sql, contains('"2024-03-01"'));
+          expect(sql, isNot(contains('null')));
+        });
+
         test('toSQL bigQuery wraps date values in DATE()', () {
           // Arrange
           final dt = DateTime.utc(2024, 3, 1);
@@ -903,9 +964,12 @@ void main() {
           }
         });
 
-        test('should apply the empty-list identity for the operator', () {
-          // Arrange — an empty set is the identity element of the operator:
-          // `IN ()` matches nothing, `NOT IN ()` excludes nothing.
+        test('should treat an empty list as no constraint at all', () {
+          // Arrange — an empty list carries no member to compare against, so it
+          // describes no constraint. Both operators therefore keep every row,
+          // matching `toSQL`, which drops the predicate for the same input and
+          // returns the unconstrained query. The two paths must agree: a list
+          // that constrains nothing in SQL cannot filter rows out in memory.
           final filters = [
             FilterData(
               id: 'status',
@@ -923,10 +987,66 @@ void main() {
           final result = FilterHelper.filterJSON(filters: filters, data: data);
 
           // Assert
+          expect(result, hasLength(2));
+          expect(
+            result.map((e) => e['status']),
+            containsAll(<dynamic>['active', 'banned']),
+          );
+        });
+
+        test('should treat an all-placeholder list as no constraint at all', () {
+          // Arrange — the multi-value editor seeds a blank row, so a list whose
+          // only members are null placeholders is a routine intermediate state.
+          // Once the placeholders are discarded there is no member left to
+          // compare against, so the filter constrains nothing and both operators
+          // keep every row.
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[null, null],
+            ),
+          ];
+          final data = [
+            {'status': 'active'},
+            {'status': 'banned'},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          expect(result, hasLength(2));
+        });
+
+        test('should discard null placeholders and compare the real members', () {
+          // Arrange — a blank row alongside a real member. The placeholder must
+          // be dropped rather than compared, so the surviving member decides the
+          // result exactly as it would in a list with no placeholders.
+          final filters = [
+            FilterData(
+              id: 'status',
+              type: InputDataType.string,
+              operator: operator,
+              value: <dynamic>[null, 'banned'],
+            ),
+          ];
+          final data = [
+            {'status': 'active'},
+            {'status': 'banned'},
+            {'status': 'suspended'},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          final matched = result.map((e) => e['status']).toList();
           if (operator == FilterOperator.whereIn) {
-            expect(result, isEmpty);
+            expect(matched, <dynamic>['banned']);
           } else {
-            expect(result, hasLength(2));
+            expect(matched, <dynamic>['active', 'suspended']);
           }
         });
 
@@ -994,8 +1114,10 @@ void main() {
           }
         });
 
-        test('should honour the list identity for DateTime rows', () {
-          // Arrange — `IN ()` keeps no date, `NOT IN ()` keeps every date.
+        test('should treat an empty date list as no constraint at all', () {
+          // Arrange — an empty list carries no instant to compare against, so
+          // both operators keep every row, matching `toSQL` dropping the
+          // predicate. The date branch must agree with the generic branch.
           final filters = [
             FilterData(
               id: 'created_at',
@@ -1013,11 +1135,7 @@ void main() {
           final result = FilterHelper.filterJSON(filters: filters, data: data);
 
           // Assert
-          if (operator == FilterOperator.whereIn) {
-            expect(result, isEmpty);
-          } else {
-            expect(result, hasLength(2));
-          }
+          expect(result, hasLength(2));
         });
 
         test('should treat a malformed scalar date value as a non-match', () {
@@ -1080,11 +1198,13 @@ void main() {
           }
         });
 
-        test('should not treat a null-valued entry as a match alongside a '
-            'matching entry', () {
+        test('should keep a null-valued entry from hiding every row', () {
           // Arrange — two entries, one matching and one whose value is null.
-          // The null entry can never be satisfied, so the row is excluded even
-          // though the other entry matched.
+          // A null-valued entry is an unfinished row in the filter editor, not
+          // a constraint the user expressed. Treating it as an unsatisfiable
+          // constraint would hide every row while the filter is still being
+          // filled in, so it is skipped without counting toward the match total
+          // and the matching entry alone decides the result.
           final filters = [
             FilterData(
               id: 'country',
@@ -1108,7 +1228,31 @@ void main() {
           final result = FilterHelper.filterJSON(filters: filters, data: data);
 
           // Assert
-          expect(result, isEmpty);
+          expect(result, hasLength(2));
+        });
+
+        test('should keep a lone null-valued entry from hiding every row', () {
+          // Arrange — a single entry still being filled in. It expresses no
+          // constraint, so the dataset passes through unchanged rather than
+          // being emptied.
+          final filters = [
+            FilterData(
+              id: 'country',
+              type: InputDataType.string,
+              operator: FilterOperator.equal,
+              value: null,
+            ),
+          ];
+          final data = [
+            {'country': 'US'},
+            {'country': 'DE'},
+          ];
+
+          // Act
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          // Assert
+          expect(result, hasLength(2));
         });
 
         test('should match an equivalent instant across UTC and local', () {
@@ -1179,6 +1323,169 @@ void main() {
 
         // Assert
         expect(result, isEmpty);
+      });
+    });
+
+    group('FilterHelper.filterJSON null-valued shell regression', () {
+      test('should leave unrelated operators untouched by a null entry', () {
+        // Arrange — every non-membership operator must keep the historical
+        // behaviour when its own value is null: the row is skipped without
+        // counting toward the match total, so the remaining entries decide the
+        // result. Only membership operators carry the null/missing *row* value
+        // correction, and only when they have a real list to compare against.
+        final data = [
+          {'country': 'US', 'name': 'ada', 'age': 30},
+          {'country': 'US', 'name': 'bob', 'age': 40},
+        ];
+
+        // Act / Assert — each unrelated operator paired with a null-valued shell
+        // keeps both rows.
+        for (final operator in <FilterOperator>[
+          FilterOperator.equal,
+          FilterOperator.notEqual,
+          FilterOperator.contains,
+          FilterOperator.greaterThan,
+          FilterOperator.lessThan,
+          FilterOperator.greaterThanOrEqual,
+          FilterOperator.lessThanOrEqual,
+          FilterOperator.between,
+          FilterOperator.sort,
+        ]) {
+          final filters = [
+            FilterData(
+              id: 'country',
+              type: InputDataType.string,
+              operator: FilterOperator.equal,
+              value: 'US',
+            ),
+            FilterData(
+              id: 'name',
+              type: InputDataType.string,
+              operator: operator,
+              value: null,
+            ),
+          ];
+
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          expect(
+            result,
+            hasLength(2),
+            reason: 'a null-valued $operator shell must not hide rows',
+          );
+        }
+      });
+
+      test('should keep prior behaviour for a null-valued shell alone', () {
+        // Arrange — a single unfinished entry for a non-membership operator.
+        final data = [
+          {'name': 'ada'},
+          {'name': 'bob'},
+        ];
+
+        // Act / Assert
+        for (final operator in <FilterOperator>[
+          FilterOperator.equal,
+          FilterOperator.contains,
+          FilterOperator.between,
+        ]) {
+          final filters = [
+            FilterData(
+              id: 'name',
+              type: InputDataType.string,
+              operator: operator,
+              value: null,
+            ),
+          ];
+
+          final result = FilterHelper.filterJSON(filters: filters, data: data);
+
+          expect(result, hasLength(2), reason: 'null-valued $operator shell');
+        }
+      });
+
+      test('should keep the null/missing row correction for membership only', () {
+        // Arrange — a membership filter with a real list value. Rows whose
+        // column is null or absent are not comparable, so they are excluded for
+        // both operators, exactly as `col IN (...)` and `col NOT IN (...)` are
+        // unknown against a null column in SQL. This is the only case the
+        // correction applies to.
+        final data = [
+          {'score': 1},
+          {'score': null},
+          <String, dynamic>{},
+          {'score': 2},
+        ];
+
+        // Act / Assert
+        final inResult = FilterHelper.filterJSON(
+          filters: [
+            FilterData(
+              id: 'score',
+              type: InputDataType.int,
+              operator: FilterOperator.whereIn,
+              value: [1, 2],
+            ),
+          ],
+          data: data,
+        );
+        expect(inResult, hasLength(2));
+
+        final notInResult = FilterHelper.filterJSON(
+          filters: [
+            FilterData(
+              id: 'score',
+              type: InputDataType.int,
+              operator: FilterOperator.whereNotIn,
+              value: [1],
+            ),
+          ],
+          data: data,
+        );
+        expect(notInResult, <dynamic>[
+          {'score': 2},
+        ]);
+      });
+
+      test('should keep prior behaviour for a non-list membership value', () {
+        // Arrange — a scalar where a list is expected is a malformed membership
+        // filter. `whereIn` has always fallen back to a substring match for a
+        // non-list value, and that behaviour is preserved so existing callers
+        // are unaffected; `whereNotIn` is new and simply matches nothing for the
+        // same shape rather than throwing.
+        final data = [
+          {'name': 'ada'},
+          {'name': 'bob'},
+        ];
+
+        // Act / Assert
+        final inResult = FilterHelper.filterJSON(
+          filters: [
+            FilterData(
+              id: 'name',
+              type: InputDataType.string,
+              operator: FilterOperator.whereIn,
+              value: 'ad',
+            ),
+          ],
+          data: data,
+        );
+        expect(inResult, <dynamic>[
+          {'name': 'ada'},
+        ]);
+
+        final notInResult = FilterHelper.filterJSON(
+          filters: [
+            FilterData(
+              id: 'name',
+              type: InputDataType.string,
+              operator: FilterOperator.whereNotIn,
+              value: 'ad',
+            ),
+          ],
+          data: data,
+        );
+        expect(notInResult, isEmpty);
       });
     });
   });
